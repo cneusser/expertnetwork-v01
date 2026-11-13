@@ -383,6 +383,35 @@ neusser@phalanx.de · +49 9131 920 60 75`,
 };
 
 /**
+ * v1.52.0 — Absage aus der Pipeline.
+ *
+ * Eigene Vorlage, weil die Lage eine andere ist als bei der Absage aus dem
+ * Profilvorschlag. Dort hat der Kunde entschieden, und das darf dastehen.
+ * Hier kann vieles dahinterstecken: Das Projekt wurde gestoppt, der Kunde
+ * hat anders besetzt, die Anforderungen haben sich gedreht. Ein Text, der
+ * sich auf einen Grund festlegt, den du nicht genannt hast, ist eine
+ * Behauptung — und Kandidaten merken das.
+ *
+ * Also keine Erklärung, die niemand geprüft hat, dafür ein Platz für die,
+ * die du geben willst.
+ */
+DEFAULTS.kandidat_absage_pipeline = {
+  name: 'Absage an einen Kandidaten (aus der Pipeline)',
+  subject: 'Rückmeldung zu {{projekt_titel}}',
+  body_text: `Hallo {{vorname}},
+
+kurze Rückmeldung zu {{projekt_titel}}: Es hat diesmal leider nicht geklappt.
+
+{{zusatz}}Danke, dass du dir die Zeit genommen hast. Dein Profil bleibt bei uns, und ich melde mich, sobald etwas kommt, das besser passt.
+
+Viele Grüße
+Christian
+
+Dr. Christian Neusser · Phalanx GmbH
+neusser@phalanx.de · +49 9131 920 60 75`,
+};
+
+/**
  * v1.49.0 — Der Kunde hat reagiert.
  *
  * Geht an dich, nicht an den Kunden. Ein Kunde, der etwas tut und niemanden

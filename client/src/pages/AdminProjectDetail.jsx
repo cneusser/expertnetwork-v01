@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Send, Download} from 'lucide-react';
 import Layout from '../components/Layout';
+import AbsageDialog from '../components/AbsageDialog';
 import { api } from '../api/client';
 
 const APP_STATUS = ['vorgeschlagen', 'beworben', 'im_gespraech', 'angeboten', 'abgelehnt', 'besetzt'];
@@ -146,6 +147,9 @@ function Pipeline({ projektId, applications, neuLaden }) {
   const [gewaehlt, setGewaehlt] = useState([]);
   const [aktion, setAktion] = useState(null); // fragen | vorlegen
   const [msg, setMsg] = useState(null);
+  // v1.52.0: Wer gerade abgelehnt wurde, soll es von dir hören und nicht
+  // aus seiner Projektliste. Der Server meldet die fällige Absage zurück.
+  const [absage, setAbsage] = useState(null); // { appId, faellig }
   const [busy, setBusy] = useState(false);
 
   const umschalten = (id, an) => setGewaehlt((g) => (an ? [...g, id] : g.filter((x) => x !== id)));
@@ -157,6 +161,15 @@ function Pipeline({ projektId, applications, neuLaden }) {
         Pipeline ({applications.length})
       </h2>
       {msg && <div className={`msg ${msg.ok ? 'msg-success' : 'msg-error'}`}>{msg.text}</div>}
+
+      {absage && (
+        <AbsageDialog appId={absage.appId} faellig={absage.faellig}
+          onFertig={(text) => {
+            setAbsage(null);
+            if (text) setMsg({ ok: true, text });
+            neuLaden();
+          }} />
+      )}
 
       {!applications.length ? (
         <p className="sub">Noch keine Kandidaten. Nimm unten aus den Vorschlägen jemanden auf.</p>
@@ -207,7 +220,8 @@ function Pipeline({ projektId, applications, neuLaden }) {
                       <br />
                       <select value={a.status} style={{ marginTop: 4, fontSize: 12 }}
                         onChange={async (e) => {
-                          await api.put(`/api/projects/${projektId}/applications/${a.id}`, { status: e.target.value });
+                          const d = await api.put(`/api/projects/${projektId}/applications/${a.id}`, { status: e.target.value });
+                          if (d?.absage_faellig) setAbsage({ appId: a.id, faellig: d.absage_faellig });
                           neuLaden();
                         }}>
                         {APP_STATUS.map((s) => (

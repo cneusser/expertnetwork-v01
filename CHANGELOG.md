@@ -2,6 +2,34 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.52.0 — Niemand erfährt seine Absage aus einer Tabelle
+
+Patrick Scheerer schrieb: "im System steht mittlerweile eine Absage, was sehr
+schade wäre." Er hatte recht, und die Reihenfolge war falsch. Ein Kandidat in
+der Pipeline auf "abgelehnt" zu setzen änderte den Stand und schickte nichts.
+Der Kandidat las die Absage in seiner eigenen Projektliste, bevor ihm jemand
+geschrieben hatte.
+
+- Beim Wechsel auf "abgelehnt" fragt die Oberfläche nach: Absage schicken,
+  etwas ergänzen, oder selbst absagen. Der Text steht vollständig da, bevor
+  du klickst. Von allein geht nichts raus.
+- Solange die Absage nicht verschickt ist, zeigt die Projektliste des
+  Kandidaten "In Prüfung" statt "Absage". Nicht geschönt, sondern genau die
+  Lage: Die Entscheidung ist intern gefallen, mitgeteilt wurde sie nicht.
+- Eigene Mailvorlage für den Pipeline-Weg. Die bestehende behauptet, der
+  Kunde habe sich für jemand anderen entschieden — aus der Pipeline weiß das
+  niemand, also steht es dort auch nicht.
+- Das Dashboard führt jetzt beide Quellen offener Absagen zusammen, die aus
+  dem Profilvorschlag und die aus der Pipeline. Doppelte zählen einmal.
+- Beide Wege zum Statuswechsel (Projektakte und Funnel-Board) fragen gleich.
+  Es darf nicht vom Klickweg abhängen, ob jemand etwas hört.
+- Migration 0045, neue Datei `utils/kandidatenabsage.js` als einzige Stelle
+  für beide Absagewege.
+
+Der Nebeneffekt des Zurückhaltens ist gewollt: Eine Absage, die der Kandidat
+nicht sieht, steht dir auf dem Dashboard und geht dir auf die Nerven, bis du
+sie schreibst.
+
 ## v1.51.0 — Wurde der Link überhaupt geöffnet?
 
 "Verschickt vor drei Tagen, nie aufgerufen" ist etwas anderes als "zweimal

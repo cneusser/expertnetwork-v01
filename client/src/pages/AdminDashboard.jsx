@@ -51,7 +51,7 @@ export default function AdminDashboard() {
     api.get('/api/experts/stats').then(setStats).catch(() => {});
     api.get('/api/experts/aktivitaet').then(setAkt).catch(() => {});
     api.get('/api/experts/wo-stehen-sie').then(setWo).catch(() => {});
-    api.get('/api/vorlagen/absagen/offen').then((d) => setAbsagen(d.absagen)).catch(() => {});
+    ladeAbsagen().then(setAbsagen).catch(() => {});
     api.get('/api/kunden?status=wartet').then(setKunden).catch(() => {});
   }, []);
 
@@ -149,7 +149,7 @@ export default function AdminDashboard() {
       {/* v1.49.0: Wem noch abzusagen ist. Steht oben, weil es mit jedem Tag
           unangenehmer wird und sonst niemand daran denkt. */}
       <OffeneAbsagen liste={absagen} neuLaden={() => {
-        api.get('/api/vorlagen/absagen/offen').then((d) => setAbsagen(d.absagen)).catch(() => {});
+        ladeAbsagen().then(setAbsagen).catch(() => {});
       }} />
 
       {/* v1.45.0: Wer steckt gerade wo. Die Pipeline zeigt ein Projekt mit
@@ -326,6 +326,33 @@ function PersonZeilen({ eintrag }) {
 }
 
 /**
+ * v1.52.0 — Offene Absagen aus beiden Quellen.
+ *
+ * Eine Absage entsteht auf zwei Wegen: Der Kunde lehnt ein Profil im
+ * Profilvorschlag ab, oder du stellst jemanden in der Pipeline auf
+ * "abgelehnt". Für dich ist das dieselbe Aufgabe — jemandem schreiben, der
+ * wartet — also steht sie auch an einer Stelle.
+ *
+ * Doppelte zählen einmal: Lehnt der Kunde ab, zieht die Pipeline mit (seit
+ * v1.49.0), und dann steht dieselbe Person in beiden Listen. Die Position
+ * aus dem Profilvorschlag gewinnt, weil nur sie den Grund des Kunden kennt.
+ */
+async function ladeAbsagen() {
+  const [ausVorlagen, ausPipeline] = await Promise.all([
+    api.get('/api/vorlagen/absagen/offen').then((d) => d.absagen || []).catch(() => []),
+    api.get('/api/projects/absagen/offen').then((d) => d.absagen || []).catch(() => []),
+  ]);
+
+  const schonDa = new Set(ausVorlagen.map((a) => `${a.expert_id}:${a.projekt_id}`));
+  return [
+    ...ausVorlagen.map((a) => ({ ...a, quelle: 'vorlage' })),
+    ...ausPipeline
+      .filter((a) => !schonDa.has(`${a.expert_id}:${a.projekt_id}`))
+      .map((a) => ({ ...a, quelle: 'pipeline' })),
+  ].sort((x, y) => (y.wartet_tage || 0) - (x.wartet_tage || 0));
+}
+
+/**
  * v1.49.0 — Absagen, die noch hinausgehen müssen.
  *
  * Der Kunde hat abgelehnt, der Kandidat weiß es noch nicht. Diese Lage soll
@@ -340,10 +367,17 @@ function OffeneAbsagen({ liste, neuLaden }) {
   const [msg, setMsg] = useState(null);
   if (!liste?.length) return null;
 
+  // Beide Wege haben eigene Routen, weil die eine an der Vorlagenposition
+  // hängt und die andere an der Bewerbung. Welche gilt, entscheidet die
+  // Zeile, nicht der Knopf.
+  const pfadVon = (a, was) => (a.quelle === 'pipeline'
+    ? `/api/projects/funnel/${a.id}/${was === 'verschicken' ? 'absage' : 'absage-selbst'}`
+    : `/api/vorlagen/absagen/${a.id}/${was}`);
+
   const tun = async (id, pfad) => {
     setBusy(id);
     try {
-      const d = await api.post(`/api/vorlagen/absagen/${id}/${pfad}`, {});
+      const d = await api.post(pfad, {});
       setMsg({ ok: true, text: d.message });
       neuLaden();
     } catch (e) { setMsg({ ok: false, text: e.message }); }
@@ -357,7 +391,9 @@ function OffeneAbsagen({ liste, neuLaden }) {
         {liste.length === 1 ? 'Eine Absage wartet' : `${liste.length} Absagen warten`} auf dich.
       </strong>
       <p style={{ fontSize: 13, margin: '4px 0 8px' }}>
-        Der Kunde hat abgelehnt, die Kandidaten wissen es noch nicht.
+        Diese Kandidaten stehen auf abgelehnt und wissen es noch nicht. Bis die
+        Absage raus ist, zeigt ihre Projektliste „In Prüfung“ — niemand erfährt
+        seine Absage aus einer Tabelle.
       </p>
       {msg && <div className={`msg ${msg.ok ? 'msg-success' : 'msg-error'}`}>{msg.text}</div>}
 
@@ -382,7 +418,7 @@ function OffeneAbsagen({ liste, neuLaden }) {
               <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                 {a.hat_mail ? (
                   <button type="button" className="tab" style={{ padding: 0, color: 'var(--navy)' }}
-                    disabled={busy === a.id} onClick={() => tun(a.id, 'verschicken')}>
+                    disabled={busy === a.id} onClick={() => tun(a.id, pfadVon(a, 'verschicken'))}>
                     Absage schicken
                   </button>
                 ) : (
@@ -390,7 +426,7 @@ function OffeneAbsagen({ liste, neuLaden }) {
                 )}
                 <br />
                 <button type="button" className="tab" style={{ padding: 0, color: 'var(--grey-600)', fontSize: 12.5 }}
-                  disabled={busy === a.id} onClick={() => tun(a.id, 'selbst-erledigt')}>
+                  disabled={busy === a.id} onClick={() => tun(a.id, pfadVon(a, 'selbst-erledigt'))}>
                   habe ich selbst erledigt
                 </button>
               </td>

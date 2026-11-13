@@ -17,6 +17,9 @@ const APP_LABEL = {
   abgesagt: 'Du hast abgesagt', vorgelegt: 'Dein Profil liegt beim Kunden',
   im_gespraech: 'Im Gespräch', angeboten: 'Angebot erhalten',
   abgelehnt: 'Nicht berücksichtigt', besetzt: 'Besetzt',
+  // v1.52.0: Die Entscheidung ist gefallen, die Nachricht noch nicht
+  // geschrieben. Niemand soll seine Absage aus einer Tabelle erfahren.
+  in_pruefung: 'In Prüfung',
 };
 const APP_LABEL_EN = {
   vorgeschlagen: 'Suggested by Phalanx', beworben: 'Applied',
@@ -24,6 +27,7 @@ const APP_LABEL_EN = {
   abgesagt: 'You declined', vorgelegt: 'Your profile is with the client',
   im_gespraech: 'In discussion', angeboten: 'Offer received',
   abgelehnt: 'Not selected', besetzt: 'Filled',
+  in_pruefung: 'Under review',
 };
 
 export default function ExpertProjekte() {
@@ -102,7 +106,7 @@ export default function ExpertProjekte() {
                 <td><strong>{b.name}</strong> <span className="muted">({b.referenz || '—'})</span></td>
                 <td>{b.bewerbungsfrist ? new Date(b.bewerbungsfrist).toLocaleString('de-DE') : '—'}</td>
                 <td><span className={`status status-${['besetzt'].includes(b.status) ? 'freigegeben' : ['abgelehnt', 'zurueckgezogen'].includes(b.status) ? 'inaktiv' : 'registriert'}`}>
-                  {(lang === 'en' ? { vorgeschlagen: 'Suggested', beworben: 'Applied', im_gespraech: 'In discussion', angeboten: 'Offer received', abgelehnt: 'Declined', besetzt: 'Won', zurueckgezogen: 'Withdrawn' } : { vorgeschlagen: 'Vorgeschlagen', beworben: 'Beworben', im_gespraech: 'Im Gespräch', angeboten: 'Angebot erhalten', abgelehnt: 'Absage', besetzt: 'Gewonnen', zurueckgezogen: 'Eigene Absage' })[b.status] || b.status}
+                  {(lang === 'en' ? { vorgeschlagen: 'Suggested', beworben: 'Applied', im_gespraech: 'In discussion', angeboten: 'Offer received', abgelehnt: 'Declined', besetzt: 'Won', zurueckgezogen: 'Withdrawn', in_pruefung: 'Under review' } : { vorgeschlagen: 'Vorgeschlagen', beworben: 'Beworben', im_gespraech: 'Im Gespräch', angeboten: 'Angebot erhalten', abgelehnt: 'Absage', besetzt: 'Gewonnen', zurueckgezogen: 'Eigene Absage', in_pruefung: 'In Prüfung' })[b.status] || b.status}
                 </span></td>
                 <td>{!['besetzt', 'abgelehnt', 'zurueckgezogen'].includes(b.status) && (
                   <button type="button" className="tab" style={{ padding: 0, color: 'var(--danger)' }}

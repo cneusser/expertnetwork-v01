@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Filter } from 'lucide-react';
 import Layout from '../components/Layout';
+import AbsageDialog from '../components/AbsageDialog';
 import { api } from '../api/client';
 
 /**
@@ -35,6 +36,10 @@ export default function AdminFunnel() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [projektFilter, setProjektFilter] = useState('alle');
+  // v1.52.0: Auch hier wird abgelehnt, also fragt auch hier jemand nach,
+  // ob der Kandidat davon erfahren soll.
+  const [absage, setAbsage] = useState(null);
+  const [hinweis, setHinweis] = useState('');
 
   useEffect(() => {
     api.get('/api/projects/funnel').then(setData).catch((e) => setError(e.message));
@@ -51,6 +56,16 @@ export default function AdminFunnel() {
     <Layout>
       <h1><Filter size={22} style={{ verticalAlign: '-3px' }} /> Funnel</h1>
       <p className="sub">Experten je Pipeline-Status über alle offenen Projekte.</p>
+
+      {hinweis && <div className="msg msg-success">{hinweis}</div>}
+      {absage && (
+        <AbsageDialog appId={absage.appId} faellig={absage.faellig}
+          onFertig={(text) => {
+            setAbsage(null);
+            if (text) setHinweis(text);
+            api.get('/api/projects/funnel').then(setData);
+          }} />
+      )}
 
       {projekte.length > 1 && (
         <p style={{ margin: '0 0 14px' }}>
@@ -94,7 +109,8 @@ export default function AdminFunnel() {
                   <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
                     <select value={k.status} style={{ fontSize: 11, maxWidth: 110 }}
                       onChange={async (ev) => {
-                        await api.post(`/api/projects/funnel/${k.id}`, { status: ev.target.value });
+                        const d = await api.post(`/api/projects/funnel/${k.id}`, { status: ev.target.value });
+                        if (d?.absage_faellig) setAbsage({ appId: k.id, faellig: d.absage_faellig });
                         api.get('/api/projects/funnel').then(setData);
                       }}>
                       {data.stufen.map((st) => <option key={st} value={st}>{label(st)}</option>)}

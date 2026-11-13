@@ -5,6 +5,7 @@ const { db } = require('../db/knex');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { computeMatch } = require('../utils/matching');
 const { freshness } = require('../utils/freshness');
+const absage = require('../utils/kandidatenabsage');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -117,9 +118,32 @@ router.get('/meine-bewerbungen', async (req, res) => {
   const rows = await db('applications as a')
     .join('projects as p', 'p.id', 'a.project_id')
     .where('a.expert_id', expert.id)
-    .select('a.id', 'a.status', 'a.created_at', 'a.updated_at', 'p.name', 'p.referenz', 'p.bewerbungsfrist')
+    .select('a.id', 'a.status', 'a.created_at', 'a.updated_at', 'a.absage_verschickt_am',
+      'p.name', 'p.referenz', 'p.bewerbungsfrist')
     .orderBy('a.created_at', 'desc');
-  res.json({ bewerbungen: rows });
+
+  /**
+   * v1.52.0 — Niemand erfährt seine Absage aus einer Tabelle.
+   *
+   * Patrick Scheerer schrieb: "im System steht mittlerweile eine Absage,
+   * was sehr schade wäre." Er hatte recht, und die Reihenfolge war falsch.
+   * Der Stand stand da, die Nachricht war nicht geschrieben.
+   *
+   * Solange die Absage nicht hinaus ist, zeigen wir hier "in Prüfung".
+   * Das ist nicht geschönt, sondern genau die Lage: Die Entscheidung ist
+   * intern gefallen, mitgeteilt wurde sie nicht. Wer das liest, weiß
+   * weder zu viel noch zu wenig.
+   *
+   * Der Nebeneffekt ist gewollt: Eine Absage, die hier verborgen bleibt,
+   * steht dir auf der Liste der offenen Absagen und geht dir auf die
+   * Nerven, bis du sie schreibst.
+   */
+  const bewerbungen = rows.map(({ absage_verschickt_am: raus, ...b }) => ({
+    ...b,
+    status: b.status === 'abgelehnt' && !raus ? 'in_pruefung' : b.status,
+  }));
+
+  res.json({ bewerbungen });
 });
 
 /** Bewerbung zurückziehen (Experte). */
@@ -203,7 +227,81 @@ router.post('/funnel/:appId(\\d+)', requireRole('admin'), async (req, res) => {
   await db('applications').where({ id: app1.id }).update(updates);
   await req.audit({ action: 'funnel.update', resource: 'applications', resourceId: app1.id, oldValue: { status: app1.status }, newValue: updates });
   res.locals.auditLogged = true;
-  res.json({ ok: true });
+
+  /**
+   * v1.52.0 — Wer gerade abgelehnt wurde, soll es von dir hören.
+   *
+   * Es geht nichts von allein raus: Die Antwort sagt nur, dass eine Absage
+   * fällig ist, und liefert den Text gleich mit, damit die Oberfläche ihn
+   * zeigen kann. Entscheiden tust du.
+   *
+   * Nur beim Wechsel AUF abgelehnt. Wer schon abgelehnt war und es bleibt,
+   * bekommt keine zweite Frage gestellt.
+   */
+  let faellig = null;
+  if (updates.status === 'abgelehnt' && app1.status !== 'abgelehnt') {
+    const e = await db('experts').where({ id: app1.expert_id }).first();
+    const pr = await db('projects').where({ id: app1.project_id }).first();
+    const entwurf = await absage.textBauen(req.user.tenantId, {
+      vorname: e?.vorname, projektName: pr?.name,
+    });
+    faellig = {
+      person: `${e?.vorname || ''} ${e?.nachname || ''}`.trim(),
+      hat_mail: Boolean(e?.email),
+      schon_draussen: Boolean(app1.absage_verschickt_am),
+      betreff: entwurf.subject,
+      text: entwurf.text,
+    };
+  }
+
+  res.json({ ok: true, absage_faellig: faellig });
+});
+
+/**
+ * Die Absage an einen Kandidaten aus der Pipeline verschicken.
+ *
+ * `zusatz` ist freiwillig. Ohne ihn geht die kurze Fassung raus, und die
+ * ist meistens die richtige: Eine Absage, die sich lange erklärt, liest
+ * sich wie eine Rechtfertigung.
+ */
+router.post('/funnel/:appId(\\d+)/absage', requireRole('admin'), async (req, res) => {
+  const r = await absage.verschicke(db, {
+    applicationId: Number(req.params.appId),
+    tenantId: req.user.tenantId,
+    zusatz: req.body?.zusatz || null,
+  });
+
+  if (!r.ok) {
+    const texte = {
+      nicht_gefunden: [404, 'Eintrag nicht gefunden'],
+      kein_absagestand: [400, 'Dieser Kandidat steht nicht auf abgelehnt.'],
+      schon_draussen: [409, 'Diese Absage ist schon raus.'],
+      keine_mail: [400, `${r.person} hat keine Mailadresse hinterlegt. Bitte persönlich absagen.`],
+    };
+    const [code, text] = texte[r.grund] || [400, 'Absage nicht möglich'];
+    return res.status(code).json({ error: text });
+  }
+
+  await req.audit({
+    action: 'kandidat.abgesagt', resource: 'expert', resourceId: r.expertId,
+    newValue: { projekt: r.projekt, weg: 'pipeline', mit_zusatz: Boolean(req.body?.zusatz) },
+  });
+  res.locals.auditLogged = true;
+  res.json({ ok: true, message: `Absage an ${r.person} verschickt.` });
+});
+
+/** Die Absage zurückhalten: Du sagst selbst ab, telefonisch oder im Termin. */
+router.post('/funnel/:appId(\\d+)/absage-selbst', requireRole('admin'), async (req, res) => {
+  const r = await absage.selbstErledigt(db, {
+    applicationId: Number(req.params.appId), tenantId: req.user.tenantId,
+  });
+  if (!r.ok) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
+  res.json({ ok: true, message: 'Als erledigt vermerkt. Es geht keine Mail hinaus.' });
+});
+
+/** Alle Absagen, die noch hinausgehen müssen — über alle Projekte hinweg. */
+router.get('/absagen/offen', requireRole('admin'), async (req, res) => {
+  res.json({ absagen: await absage.offene(db, req.user.tenantId) });
 });
 
 /** v1.5.0 — Sammelprofil als PPTX (Admin): alle für das Projekt freigegebenen Profile. */
@@ -376,7 +474,24 @@ router.put('/:id(\\d+)/applications/:appId(\\d+)', requireRole('admin'), async (
   await db('applications').where({ id: app.id }).update({ status, updated_at: db.fn.now(), stage_changed_at: db.fn.now() });
   await req.audit({ action: 'application.status', resource: 'applications', resourceId: app.id, oldValue: { status: app.status }, newValue: { status } });
   res.locals.auditLogged = true;
-  res.json({ ok: true });
+
+  // v1.52.0 — Derselbe Hinweis wie am Funnel-Board. Es gibt zwei Stellen,
+  // an denen du den Stand änderst; eine davon stumm zu lassen hieße, dass
+  // es vom Klickweg abhängt, ob der Kandidat etwas hört.
+  let faellig = null;
+  if (status === 'abgelehnt' && app.status !== 'abgelehnt') {
+    const e = await db('experts').where({ id: app.expert_id }).first();
+    const pr = await db('projects').where({ id: app.project_id }).first();
+    const entwurf = await absage.textBauen(req.user.tenantId, { vorname: e?.vorname, projektName: pr?.name });
+    faellig = {
+      person: `${e?.vorname || ''} ${e?.nachname || ''}`.trim(),
+      hat_mail: Boolean(e?.email),
+      schon_draussen: Boolean(app.absage_verschickt_am),
+      betreff: entwurf.subject,
+      text: entwurf.text,
+    };
+  }
+  res.json({ ok: true, absage_faellig: faellig });
 });
 
 /** v1.2.0 — Hidden-Links (Admin): erzeugen, auflisten, widerrufen. */
