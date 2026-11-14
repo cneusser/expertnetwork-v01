@@ -50,8 +50,20 @@ function passwordResetMail(token) {
   };
 }
 
-function availabilityReminderMail(token, vorname) {
+/**
+ * v1.53.0 — Die Mail sagt jetzt selbst, wie oft sie kommt.
+ *
+ * Gregor schrieb: "Alle 14 Tage ist mir zu häufig … Kannst du das bei dir
+ * umstellen, oder ändere ich das selbst in meinem Profil?" Beides stand
+ * nirgends. Wer eine Mail als zu häufig empfindet und nicht sieht, wie er
+ * das ändert, hat genau einen Hebel: abmelden.
+ *
+ * Also steht der Takt in der Mail, und der Weg zum Ändern führt auf
+ * dieselbe Seite, auf der er ohnehin gerade bestätigt.
+ */
+function availabilityReminderMail(token, vorname, rhythmusTage = 56) {
   const url = `${APP_URL()}/verfuegbarkeit?token=${encodeURIComponent(token)}`;
+  const wochen = Math.round(rhythmusTage / 7);
   return {
     subject: 'Bist du gerade verfügbar? Bitte kurz deine Verfügbarkeit bestätigen',
     html: layout(`
@@ -60,8 +72,12 @@ function availabilityReminderMail(token, vorname) {
       deine aktuelle Verfügbarkeit. Ein Klick genügt, keine Anmeldung nötig:</p>
       <p>${button(url, 'Verfügbarkeit bestätigen')}</p>
       <p style="font-size:13px;color:#5a6472;">Der Link ist 7 Tage gültig. Ohne Rückmeldung
-      erscheint dein Profil als "nicht bestätigt".</p>`),
-    text: `Verfügbarkeit bestätigen: ${url}`,
+      erscheint dein Profil als "nicht bestätigt".</p>
+      <p style="font-size:13px;color:#5a6472;">Wir fragen alle ${wochen} Wochen. Zu oft oder zu
+      selten? Auf derselben Seite kannst du den Abstand auf 4, 8 oder 12 Wochen
+      umstellen — ohne Anmeldung.</p>`),
+    text: `Verfügbarkeit bestätigen: ${url}\n\nWir fragen alle ${wochen} Wochen. Den Abstand `
+      + 'kannst du dort auf 4, 8 oder 12 Wochen umstellen.',
   };
 }
 

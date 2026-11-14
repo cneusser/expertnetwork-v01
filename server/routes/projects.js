@@ -43,17 +43,19 @@ const projectSchema = z.object({
 });
 
 async function expertMatchInput(expertId) {
-  const [skills, latestAvail, latestRate, latestCv] = await Promise.all([
+  const [skills, latestAvail, latestRate, latestCv, takt] = await Promise.all([
     db('expert_skills').where({ expert_id: expertId }).pluck('skill_id'),
     db('availabilities').where({ expert_id: expertId }).orderBy('created_at', 'desc').first(),
     db('rates').where({ expert_id: expertId }).orderBy('created_at', 'desc').first(),
     db('documents').where({ expert_id: expertId, kategorie: 'cv' }).orderBy('uploaded_at', 'desc').first(),
+    db('experts').where({ id: expertId }).select('id', 'rhythmus_tage').first(),
   ]);
   const f = freshness({
     availabilityConfirmedAt: latestAvail?.confirmed_at,
     rateCreatedAt: latestRate?.created_at,
     cvUploadedAt: latestCv?.uploaded_at,
     availability: latestAvail,
+    experte: takt, // v1.53.0: sein Rhythmus entscheidet mit, ob die Angabe gilt
   });
   return { expertSkillIds: skills, latestAvail, latestRate, freshnessScore: f.score, nichtBestaetigt: f.nichtBestaetigt };
 }

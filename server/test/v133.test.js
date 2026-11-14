@@ -92,23 +92,28 @@ test('Sobald das genannte Datum näher rückt oder vorbei ist, wird gefragt', as
 });
 
 test('Die übrigen Status altern unterschiedlich schnell', async () => {
-  assert.strictEqual(nachfrageFaellig({ status: 'sofort', confirmed_at: vorTagen(10) }), false);
-  assert.strictEqual(nachfrageFaellig({ status: 'sofort', confirmed_at: vorTagen(15) }), true,
-    'sofort verfügbar altert in 14 Tagen, das sagt etwas über heute');
+  // v1.53.0: Die Zahlen sind gestiegen, das Verhältnis ist geblieben.
+  // Gregor hat uns darauf gestoßen, dass vierzehn Tage für niemanden ein
+  // gutes Maß waren — der Grundtakt sind jetzt acht Wochen.
+  assert.strictEqual(nachfrageFaellig({ status: 'sofort', confirmed_at: vorTagen(40) }), false);
+  assert.strictEqual(nachfrageFaellig({ status: 'sofort', confirmed_at: vorTagen(60) }), true,
+    'sofort verfügbar altert am schnellsten, das sagt etwas über heute');
 
-  assert.strictEqual(nachfrageFaellig({ status: 'ausgebucht', confirmed_at: vorTagen(20) }), false,
-    'ausgebucht ändert sich selten, 14 Tage wären Belästigung');
-  assert.strictEqual(nachfrageFaellig({ status: 'ausgebucht', confirmed_at: vorTagen(31) }), true);
+  assert.strictEqual(nachfrageFaellig({ status: 'ausgebucht', confirmed_at: vorTagen(70) }), false,
+    'ausgebucht ändert sich selten, da wäre selbst der Grundtakt Belästigung');
+  assert.strictEqual(nachfrageFaellig({ status: 'ausgebucht', confirmed_at: vorTagen(90) }), true);
 
   assert.strictEqual(nachfrageFaellig(null), true, 'ohne jede Angabe wird gefragt');
 });
 
 test('Ein Termin weit in der Zukunft schläft nicht ewig, der Deckel greift', async () => {
-  const weit = { status: 'ab_datum', ab_datum: alsTag(inTagen(400)), confirmed_at: vorTagen(95) };
+  // v1.53.0: Der Deckel ist das Doppelte des Grundtakts, mindestens 90 Tage.
+  // Bei acht Wochen also 112 — er soll bremsen, nicht die Wahl aushebeln.
+  const weit = { status: 'ab_datum', ab_datum: alsTag(inTagen(400)), confirmed_at: vorTagen(120) };
   assert.strictEqual(nachfrageFaellig(weit), true,
-    'nach 90 Tagen fragen wir trotzdem, sonst schläft das Profil ein');
+    'irgendwann fragen wir trotzdem, sonst schläft das Profil ein');
 
-  const nochNicht = { status: 'ab_datum', ab_datum: alsTag(inTagen(400)), confirmed_at: vorTagen(80) };
+  const nochNicht = { status: 'ab_datum', ab_datum: alsTag(inTagen(400)), confirmed_at: vorTagen(100) };
   assert.strictEqual(nachfrageFaellig(nochNicht), false);
 });
 
@@ -118,8 +123,10 @@ test('Der Job schweigt bei gültiger Angabe und fragt bei überholter', async ()
 
   // Michael wie in der Akte: ab 1.10., das ist noch zwei Monate hin.
   await meldung(michael, 'ab_datum', { ab_datum: alsTag(inTagen(60)), confirmed_at: vorTagen(56) });
-  // Gerlinde sagte vor drei Wochen "sofort verfügbar", das ist überholt.
-  await meldung(gerlinde, 'sofort', { confirmed_at: vorTagen(21) });
+  // Gerlinde sagte vor zehn Wochen "sofort verfügbar", das ist überholt.
+  // v1.53.0: Standen hier noch drei Wochen. Genau diese Nachfrage war es,
+  // über die Gregor sich beschwert hat — zu Recht.
+  await meldung(gerlinde, 'sofort', { confirmed_at: vorTagen(70) });
 
   const vorher = Number((await db('mail_outbox').count('* as c').first()).c);
   const marke = Number((await db('mail_outbox').max('id as m').first()).m || 0);
@@ -145,14 +152,16 @@ test('Wer aus gutem Grund nicht gefragt wird, gilt trotzdem als bestätigt', asy
   assert.strictEqual(mitAngabe.nichtBestaetigt, false, 'nicht als veraltet abgestempelt');
   assert.ok(mitAngabe.score >= 70, `Score bleibt gut, war ${mitAngabe.score}`);
 
-  // Ohne den Datensatz gilt weiter die alte Regel, damit alte Aufrufe nicht brechen.
+  // Ohne den Datensatz greift die gröbere Regel — die aber seit v1.53.0
+  // demselben Grundtakt folgt. Beides auseinanderlaufen zu lassen hieße,
+  // jemanden abzuwerten, den wir aus gutem Grund noch gar nicht gefragt haben.
   const ohneAngabe = freshness({
-    availabilityConfirmedAt: angabe.confirmed_at, rateCreatedAt: vorTagen(30), cvUploadedAt: vorTagen(30),
+    availabilityConfirmedAt: vorTagen(120), rateCreatedAt: vorTagen(30), cvUploadedAt: vorTagen(30),
   });
-  assert.strictEqual(ohneAngabe.nichtBestaetigt, true, 'alte Aufrufform unverändert');
+  assert.strictEqual(ohneAngabe.nichtBestaetigt, true, 'grobe Aufrufform wertet weiter ab');
 
   // Und eine wirklich überholte Angabe wird weiterhin abgewertet.
-  const alt = { status: 'sofort', confirmed_at: vorTagen(40) };
+  const alt = { status: 'sofort', confirmed_at: vorTagen(100) };
   assert.strictEqual(freshness({
     availabilityConfirmedAt: alt.confirmed_at, rateCreatedAt: vorTagen(30),
     cvUploadedAt: vorTagen(30), availability: alt,

@@ -15,7 +15,7 @@
  * dann greift wie bisher die 21-Tage-Regel. Wer den ganzen Datensatz übergibt,
  * bekommt die genauere Bewertung.
  */
-const { naechsteNachfrage, angabeGiltNoch } = require('./verfuegbarkeit');
+const { naechsteNachfrage, angabeGiltNoch, STANDARD_TAGE } = require('./verfuegbarkeit');
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -29,7 +29,7 @@ function partScore(days, fresh, ok) {
   return 0;
 }
 
-function freshness({ availabilityConfirmedAt, rateCreatedAt, cvUploadedAt, availability = null }) {
+function freshness({ availabilityConfirmedAt, rateCreatedAt, cvUploadedAt, availability = null, experte = null }) {
   const alter = daysSince(availabilityConfirmedAt);
 
   // Für den Punktwert zählt das Alter der Bestätigung, aber gemessen an dem
@@ -37,13 +37,17 @@ function freshness({ availabilityConfirmedAt, rateCreatedAt, cvUploadedAt, avail
   // gilt, ist frisch, auch wenn sie schon Wochen alt ist.
   let a;
   if (availability) {
-    const ziel = naechsteNachfrage(availability);
+    const ziel = naechsteNachfrage(availability, experte);
     const tageBisNachfrage = ziel ? Math.floor((ziel.getTime() - Date.now()) / DAY) : null;
     if (tageBisNachfrage === null) a = 0;
     else if (tageBisNachfrage >= 0) a = 100;      // gilt noch
     else a = partScore(-tageBisNachfrage, 0, 16); // überfällig, und zwar seit wann
   } else {
-    a = partScore(alter, 14, 30);
+    // v1.53.0: Auch die Notfallbewertung ohne Datensatz folgt dem Grundtakt.
+    // Sie stand auf 14/30, als die Erinnerung alle 14 Tage lief; beides
+    // auseinanderlaufen zu lassen hieße, jemanden abzuwerten, den wir aus
+    // gutem Grund noch gar nicht gefragt haben.
+    a = partScore(alter, STANDARD_TAGE, Math.round(STANDARD_TAGE * 1.5));
   }
 
   const r = partScore(daysSince(rateCreatedAt), 90, 180);
@@ -54,8 +58,8 @@ function freshness({ availabilityConfirmedAt, rateCreatedAt, cvUploadedAt, avail
     score,
     ampel: score >= 70 ? 'gruen' : score >= 40 ? 'gelb' : 'rot',
     nichtBestaetigt: availability
-      ? !angabeGiltNoch(availability)
-      : (alter ?? Infinity) > 21,
+      ? !angabeGiltNoch(availability, new Date(), experte)
+      : (alter ?? Infinity) > Math.round(STANDARD_TAGE * 1.5),
   };
 }
 

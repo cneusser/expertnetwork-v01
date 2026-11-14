@@ -20,21 +20,92 @@
  *     jetzt wirklich frei ist, weiß nur er. Also fragen.
  *
  *   sofort, teilweise
- *     Sagt etwas über heute und altert entsprechend schnell. Vierzehn Tage.
+ *     Sagt etwas über heute und altert entsprechend schnell.
  *
  *   ausgebucht
- *     Ändert sich selten und stimmt meist über Wochen. Dreißig Tage, sonst
- *     fragt man Menschen etwas, das sie gerade erst beantwortet haben.
+ *     Ändert sich selten und stimmt meist über Wochen, also das Anderthalbfache
+ *     des gewählten Rhythmus. Sonst fragt man Menschen etwas, das sie gerade
+ *     erst beantwortet haben.
  *
- * Über allem ein Deckel von 90 Tagen. Auch eine Angabe mit einem Datum weit in
- * der Zukunft darf nicht dazu führen, dass ein Profil ein Jahr lang unberührt
- * bleibt. Irgendwann ist eine Nachfrage einfach fällig.
+ * Über allem ein Deckel. Auch eine Angabe mit einem Datum weit in der Zukunft
+ * darf nicht dazu führen, dass ein Profil ein Jahr lang unberührt bleibt.
+ *
+ * ----------------------------------------------------------------------------
+ * v1.53.0 — Der Grundtakt war zu schnell, und niemand hatte ihn je geprüft.
+ *
+ * Vierzehn Tage standen hier, seit es die Datei gibt. Gregor hat sie als
+ * erster zu Ende gedacht: "Alle 14 Tage ist mir zu häufig. Ich schlage vor,
+ * alle 8-12 Wochen abzufragen. Falls sich die Kadenz nicht anpassen lässt,
+ * melde ich mich von diesen Mails ab."
+ *
+ * Er hat recht, und die Drohung ist die ernstere Hälfte: Ein Experte ohne
+ * bestätigte Verfügbarkeit ist einer, den man keinem Kunden vorlegt. Eine zu
+ * häufige Frage kostet also genau das, was sie sichern sollte.
+ *
+ * Der Grundtakt ist jetzt 56 Tage, und jeder kann für sich 28, 56 oder 84
+ * wählen. Die Zahl steht nicht mehr allein in dieser Datei, sondern kommt vom
+ * Profil — das ist der eigentliche Umbau. Die Logik darüber bleibt, wie sie
+ * seit v1.33.0 ist: Was eine Angabe aussagt, zählt mehr als ihr Alter.
  */
 const TAG = 24 * 60 * 60 * 1000;
 
-const FRIST_TAGE = { sofort: 14, teilweise: 14, ausgebucht: 30, ab_datum: 14 };
+/**
+ * Der Grundtakt, wenn niemand etwas anderes gewählt hat: acht Wochen.
+ *
+ * Das untere Ende dessen, worum Gregor gebeten hat. Zwölf wären ihm lieber
+ * gewesen, aber eine elf Wochen alte Verfügbarkeitsangabe hilft bei einer
+ * konkreten Anfrage niemandem mehr — dann rufst du doch an, und die Abfrage
+ * hat nichts gespart. Wer zwölf will, stellt sie selbst ein.
+ */
+const STANDARD_TAGE = 56;
+
+/** Was ein Experte wählen kann. Drei Stufen, keine freie Zahl. */
+const WAHL_TAGE = [28, 56, 84];
+
 const VORLAUF_TAGE = 7;   // so lange vor dem genannten Datum fragen wir nach
-const DECKEL_TAGE = 90;   // spätestens dann fragen wir auf jeden Fall
+
+/**
+ * Wie lange nach einer Meldung mindestens Ruhe ist.
+ *
+ * Nur für den Fall "verfügbar ab Datum": Wer heute "ab übermorgen" meldet,
+ * soll nicht morgen schon gefragt werden. Vierzehn Tage, unabhängig vom
+ * Grundtakt — und genau das ist der Punkt.
+ *
+ * Als der Grundtakt bei 14 Tagen lag, stand hier nichts: Die Regel nahm
+ * einfach den späteren von Vorlauf und Grundtakt. Mit acht Wochen Grundtakt
+ * kippt das ins Gegenteil — wer "ab in 30 Tagen" meldet, würde erst nach 56
+ * Tagen gefragt, also 26 Tage nachdem seine Angabe fällig wurde. Der Test
+ * hat es gefunden, bevor es jemand gemerkt hätte.
+ */
+const MINDESTRUHE_TAGE = 14;
+
+/**
+ * Den gültigen Rhythmus einer Person bestimmen.
+ *
+ * Alles, was nicht in der Liste steht, fällt auf den Standard zurück: ein
+ * krummer Wert aus einer alten Zeile oder einem fremden Import soll nicht
+ * dazu führen, dass jemand nie wieder gefragt wird.
+ */
+function rhythmusVon(experte) {
+  const gewaehlt = Number(experte?.rhythmus_tage);
+  return WAHL_TAGE.includes(gewaehlt) ? gewaehlt : STANDARD_TAGE;
+}
+
+/**
+ * Die Fristen je Status, abgeleitet vom Rhythmus.
+ *
+ * "ausgebucht" bekommt das Anderthalbfache: Wer gerade im Mandat steckt,
+ * weiß selbst am besten, dass er nicht frei ist, und hat an der Frage am
+ * wenigsten. Der Deckel ist das Doppelte, mindestens aber 90 Tage — er soll
+ * bremsen, nicht die Wahl des Experten aushebeln.
+ */
+function fristen(tage = STANDARD_TAGE) {
+  return {
+    sofort: tage, teilweise: tage, ab_datum: tage,
+    ausgebucht: Math.round(tage * 1.5),
+    deckel: Math.max(90, tage * 2),
+  };
+}
 
 const alsDatum = (wert) => {
   if (!wert) return null;
@@ -46,21 +117,27 @@ const alsDatum = (wert) => {
  * Wann sollte die nächste Nachfrage frühestens raus?
  * Liefert ein Date, oder null wenn es gar keine Angabe gibt (dann sofort).
  */
-function naechsteNachfrage(avail) {
+function naechsteNachfrage(avail, experte = null) {
   const bestaetigt = alsDatum(avail?.confirmed_at) || alsDatum(avail?.created_at);
   if (!avail || !bestaetigt) return null; // nie etwas gemeldet, also fällig
 
-  const frist = FRIST_TAGE[avail.status] ?? 14;
+  const takt = fristen(rhythmusVon(experte));
+  const frist = takt[avail.status] ?? takt.sofort;
   const nachFrist = new Date(bestaetigt.getTime() + frist * TAG);
-  const deckel = new Date(bestaetigt.getTime() + DECKEL_TAGE * TAG);
+  const deckel = new Date(bestaetigt.getTime() + takt.deckel * TAG);
 
   if (avail.status === 'ab_datum') {
     const ab = alsDatum(avail.ab_datum);
     if (ab) {
       const kurzDavor = new Date(ab.getTime() - VORLAUF_TAGE * TAG);
-      // Erst der spätere der beiden Zeitpunkte, damit eine Angabe nicht schon
-      // am Tag nach der Meldung wieder abgefragt wird, wenn das Datum nah ist.
-      const ziel = kurzDavor > nachFrist ? kurzDavor : nachFrist;
+      // Eine Woche vor dem genannten Datum, aber nicht gleich am Tag nach der
+      // Meldung. Die Mindestruhe hängt bewusst NICHT am Grundtakt: Sie soll
+      // eine zu frühe Nachfrage verhindern, nicht eine rechtzeitige.
+      const frueheste = new Date(bestaetigt.getTime() + MINDESTRUHE_TAGE * TAG);
+      let ziel = kurzDavor > frueheste ? kurzDavor : frueheste;
+      // Liegt das Datum schon lange hinter uns, greift der normale Takt —
+      // sonst stünde die Nachfrage für immer in der Vergangenheit.
+      if (ziel < bestaetigt) ziel = nachFrist;
       return ziel > deckel ? deckel : ziel;
     }
   }
@@ -68,8 +145,8 @@ function naechsteNachfrage(avail) {
 }
 
 /** Ist eine Nachfrage fällig? */
-function nachfrageFaellig(avail, jetzt = new Date()) {
-  const ziel = naechsteNachfrage(avail);
+function nachfrageFaellig(avail, jetzt = new Date(), experte = null) {
+  const ziel = naechsteNachfrage(avail, experte);
   return !ziel || ziel <= jetzt;
 }
 
@@ -81,15 +158,15 @@ function nachfrageFaellig(avail, jetzt = new Date()) {
  * Sonst verschwindet jemand aus "Verfügbar jetzt", nur weil seine Angabe in
  * Ordnung ist. Die Reaktionsfrist von sieben Tagen bleibt wie bisher.
  */
-function angabeGiltNoch(avail, jetzt = new Date()) {
-  const ziel = naechsteNachfrage(avail);
+function angabeGiltNoch(avail, jetzt = new Date(), experte = null) {
+  const ziel = naechsteNachfrage(avail, experte);
   if (!ziel) return false;
   return new Date(ziel.getTime() + 7 * TAG) > jetzt;
 }
 
 /** Klartext für die Oberfläche. */
-function fallgkeitText(avail) {
-  const ziel = naechsteNachfrage(avail);
+function fallgkeitText(avail, experte = null) {
+  const ziel = naechsteNachfrage(avail, experte);
   if (!ziel) return 'Nachfrage fällig, es liegt noch keine Angabe vor';
   const tage = Math.ceil((ziel.getTime() - Date.now()) / TAG);
   if (tage <= 0) return 'Nachfrage fällig';
@@ -99,5 +176,5 @@ function fallgkeitText(avail) {
 
 module.exports = {
   naechsteNachfrage, nachfrageFaellig, angabeGiltNoch, fallgkeitText,
-  FRIST_TAGE, VORLAUF_TAGE, DECKEL_TAGE,
+  rhythmusVon, fristen, STANDARD_TAGE, WAHL_TAGE, VORLAUF_TAGE, MINDESTRUHE_TAGE,
 };

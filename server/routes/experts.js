@@ -99,11 +99,16 @@ async function enrich(expertIds) {
 async function freshnessAlle(ids, availMap) {
   if (!ids.length) return {};
 
-  const [rates, cvs] = await Promise.all([
+  const [rates, cvs, takte] = await Promise.all([
     db('rates').whereIn('expert_id', ids).orderBy([{ column: 'expert_id' }, { column: 'created_at', order: 'desc' }]),
     db('documents').whereIn('expert_id', ids).andWhere('kategorie', 'cv')
       .orderBy([{ column: 'expert_id' }, { column: 'uploaded_at', order: 'desc' }]),
+    // v1.53.0: Der gewählte Rhythmus entscheidet mit, ob eine Angabe noch
+    // gilt. Eine Abfrage für alle — in der Expertenliste hat mich die
+    // Abfrage-je-Person schon einmal eingeholt.
+    db('experts').whereIn('id', ids).select('id', 'rhythmus_tage'),
   ]);
+  const taktMap = Object.fromEntries(takte.map((t) => [t.id, t]));
 
   const juengste = (zeilen) => {
     const m = {};
@@ -122,6 +127,7 @@ async function freshnessAlle(ids, availMap) {
       rateCreatedAt: rateMap[id]?.created_at,
       cvUploadedAt: cvMap[id]?.uploaded_at,
       availability: latestAvail,
+      experte: taktMap[id],
     });
   }
   return out;
@@ -130,13 +136,17 @@ async function freshnessAlle(ids, availMap) {
 /** Frische-Score je Experte (dynamisch, nie gespeichert). Für Einzelabrufe. */
 async function freshnessFor(expertId, avails) {
   const latestAvail = (avails || []).slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-  const latestRate = await db('rates').where({ expert_id: expertId }).orderBy('created_at', 'desc').first();
-  const latestCv = await db('documents').where({ expert_id: expertId, kategorie: 'cv' }).orderBy('uploaded_at', 'desc').first();
+  const [latestRate, latestCv, takt] = await Promise.all([
+    db('rates').where({ expert_id: expertId }).orderBy('created_at', 'desc').first(),
+    db('documents').where({ expert_id: expertId, kategorie: 'cv' }).orderBy('uploaded_at', 'desc').first(),
+    db('experts').where({ id: expertId }).select('id', 'rhythmus_tage').first(),
+  ]);
   return freshness({
     availabilityConfirmedAt: latestAvail?.confirmed_at,
     rateCreatedAt: latestRate?.created_at,
     cvUploadedAt: latestCv?.uploaded_at,
     availability: latestAvail, // v1.33.0: eine Angabe, die noch gilt, wertet nicht ab
+    experte: takt,             // v1.53.0: und zwar so lange, wie er gewählt hat
   });
 }
 
@@ -361,6 +371,7 @@ router.get('/stats', requireRole('admin'), async (req, res) => {
       rateCreatedAt: rates.get(e.id)?.created_at,
       cvUploadedAt: cvProExpert.get(e.id)?.uploaded_at,
       availability: liste[0],
+      experte: e,
     });
     if (f.nichtBestaetigt) nichtBestaetigt++;
     const current = liste.find((a) => !a.ab_datum || new Date(a.ab_datum).toISOString().slice(0, 10) <= today) || liste[0];
@@ -955,7 +966,9 @@ router.post('/:id(\\d+)/verfuegbarkeit-erinnerung', requireRole('admin'), async 
   const { availabilityReminderMail } = require('../providers/mail/templates');
   const token = signPurposeToken(expert.id, 'confirm-availability', '7d');
   try {
-    await getMailProvider().send({ to: expert.email, ...availabilityReminderMail(token, expert.vorname) },
+    const { rhythmusVon } = require('../utils/verfuegbarkeit');
+    await getMailProvider().send(
+      { to: expert.email, ...availabilityReminderMail(token, expert.vorname, rhythmusVon(expert)) },
       { tenantId: req.user.tenantId, templateKey: 'verfuegbarkeit_erinnerung', einzelkorrespondenz: true });
   } catch (err) {
     return res.status(502).json({ error: `Versand fehlgeschlagen: ${err.message}` });
@@ -1627,6 +1640,9 @@ const profileSchema = z.object({
   arbeitsmodell: z.enum(['remote', 'hybrid', 'vor_ort']).nullable().optional(),
   sprachen_json: z.array(z.object({ sprache: z.string().max(40), niveau: z.string().max(40) })).optional(),
   status: z.enum(['eingeladen', 'registriert', 'freigegeben', 'inaktiv']).optional(), // nur Admin
+  // v1.53.0: Wie oft nach der Verfügbarkeit gefragt wird. Null nimmt die
+  // eigene Wahl zurück, dann gilt wieder der Standard.
+  rhythmus_tage: z.union([z.literal(28), z.literal(56), z.literal(84)]).nullable().optional(),
 });
 
 const rateSchema = z.object({
@@ -1656,6 +1672,13 @@ async function updateProfile(req, res, expert, { allowStatus }) {
     if (data.adresse_land) data.adresse_land = String(data.adresse_land).toUpperCase();
   }
   if (data.sprachen_json) data.sprachen_json = JSON.stringify(data.sprachen_json);
+  // v1.53.0: Wer den Rhythmus setzt, hinterlässt auch, wann und von wem.
+  // Sonst steht in einem halben Jahr bei einem Einzelnen eine andere Zahl,
+  // und niemand weiß mehr, ob er darum gebeten hat.
+  if (data.rhythmus_tage !== undefined) {
+    data.rhythmus_gesetzt_am = data.rhythmus_tage === null ? null : new Date();
+    data.rhythmus_quelle = data.rhythmus_tage === null ? null : (allowStatus ? 'admin' : 'experte');
+  }
   if (!Object.keys(data).length) return res.status(400).json({ error: 'Keine Änderungen übergeben' });
 
   const oldValues = {};

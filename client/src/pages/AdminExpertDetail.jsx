@@ -508,8 +508,33 @@ export default function AdminExpertDetail() {
               Bestätigungsdaten zusammengefasst. */}
           <p className="muted" style={{ fontSize: 13, marginBottom: 10 }}>
             Nachgefragt wird erst, wenn die Angabe ihren Aussagewert verliert.
-            Wer ein Datum in der Zukunft nennt, wird eine Woche vorher gefragt und nicht alle 14 Tage.
+            Wer ein Datum in der Zukunft nennt, wird eine Woche vorher gefragt.
           </p>
+
+          {/* v1.53.0: Der Abstand ist einstellbar, und zwar sichtbar. Gregor
+              musste schreiben, um ihn zu ändern — und hat in derselben Mail
+              mit Abmeldung gedroht. Er kann es jetzt selbst, du auch. */}
+          <div className="card" style={{ marginBottom: 14 }}>
+            <strong style={{ fontSize: 14 }}>Wie oft fragen wir?</strong>
+            <p className="muted" style={{ fontSize: 12.5, margin: '4px 0 8px' }}>
+              {expert.rhythmus_tage
+                ? `Alle ${expert.rhythmus_tage / 7} Wochen — ${expert.rhythmus_quelle === 'experte' ? 'selbst gewählt' : 'von dir gesetzt'}.`
+                : 'Alle 8 Wochen (Standard).'}
+            </p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {[[28, 'alle 4 Wochen'], [56, 'alle 8 Wochen'], [84, 'alle 12 Wochen'], [null, 'Standard']].map(([t, label]) => (
+                <button key={String(t)} type="button" className="tab"
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: (expert.rhythmus_tage || null) === t ? 700 : 400,
+                  }}
+                  onClick={async () => {
+                    await api.put(`/api/experts/${expert.id}`, { rhythmus_tage: t });
+                    load();
+                  }}>{label}</button>
+              ))}
+            </div>
+          </div>
           <table className="table">
             <thead><tr>
               <th>Status</th><th>Ab</th><th>Auslastung</th><th>Kommentar</th>

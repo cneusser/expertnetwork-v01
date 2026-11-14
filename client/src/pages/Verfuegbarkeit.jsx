@@ -13,11 +13,15 @@ export default function Verfuegbarkeit() {
   const [mode, setMode] = useState('ask'); // ask | edit | done | error
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState({ status: 'sofort', ab_datum: '', auslastung_prozent: '', kommentar: '' });
+  // v1.53.0: Der Takt steht auf der Seite, auf der gefragt wird.
+  const [takt, setTakt] = useState(null);
+  const [taktMsg, setTaktMsg] = useState('');
 
   useEffect(() => {
     api.get(`/api/availability/context?token=${encodeURIComponent(token || '')}`)
       .then((d) => {
         setCtx(d);
+        setTakt(d.rhythmus?.tage || null);
         if (d.latest) {
           setForm({
             status: d.latest.status,
@@ -49,6 +53,13 @@ export default function Verfuegbarkeit() {
       });
       setMode('done'); setMsg(d.message);
     } catch (err) { setMsg(err.message); }
+  };
+
+  const rhythmusSetzen = async (tage) => {
+    try {
+      const d = await api.post('/api/availability/rhythmus', { token, tage });
+      setTakt(tage); setTaktMsg(d.message);
+    } catch (e) { setTaktMsg(e.message); }
   };
 
   const latest = ctx?.latest;
@@ -104,6 +115,42 @@ export default function Verfuegbarkeit() {
             </div>
             <button className="btn">Speichern</button>
           </form>
+        )}
+
+        {/*
+          v1.53.0 — Wie oft wir fragen, steht hier und ist hier änderbar.
+
+          Gregor hat nach vierzehntägigen Mails geschrieben: "Falls sich die
+          Kadenz nicht anpassen lässt, melde ich mich von diesen Mails ab."
+          Er musste dafür erst herausfinden, an wen er sich wendet. Wer eine
+          Mail als zu häufig empfindet und den Schalter nicht findet, hat
+          genau einen Hebel, und den will niemand.
+
+          Deshalb steht die Wahl auf der Seite, die er aus der Mail ohnehin
+          öffnet — kein Login, kein Profil suchen, zwei Klicks.
+        */}
+        {ctx && mode !== 'error' && ctx.rhythmus && (
+          <div style={{ borderTop: '1px solid rgba(216,221,225,.15)', marginTop: 22, paddingTop: 14 }}>
+            <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
+              Wir fragen alle {Math.round((takt || ctx.rhythmus.tage) / 7)} Wochen. Zu oft oder zu selten?
+            </p>
+            {taktMsg && <div className="msg msg-success" style={{ fontSize: 13 }}>{taktMsg}</div>}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {ctx.rhythmus.wahl.map((t) => (
+                <button key={t} type="button" className="btn"
+                  style={{
+                    width: 'auto', padding: '6px 14px', marginBottom: 0, fontSize: 13,
+                    ...(takt === t ? {} : {
+                      background: 'transparent', border: '1px solid rgba(216,221,225,.3)',
+                      color: 'rgba(247,245,240,.85)',
+                    }),
+                  }}
+                  onClick={() => rhythmusSetzen(t)}>
+                  alle {t / 7} Wochen
+                </button>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     </div>

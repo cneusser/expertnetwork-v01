@@ -42,6 +42,7 @@ async function sendProjectMatchAlerts(project) {
       rateCreatedAt: latestRate?.created_at,
       cvUploadedAt: latestCv?.uploaded_at,
       availability: latestAvail,
+      experte: e, // v1.53.0: der gewählte Rhythmus
     });
     const m = computeMatch({
       project, projectSkillIds, expertSkillIds: skills,

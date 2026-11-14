@@ -39,11 +39,20 @@ async function runAvailabilityReminders() {
     // alle zwei Wochen dieselbe Frage.
     const { nachfrageFaellig } = require('../utils/verfuegbarkeit');
     const latest = await db('availabilities').where({ expert_id: expert.id }).orderBy('created_at', 'desc').first();
-    const due = nachfrageFaellig(latest);
-    const throttled = expert.last_availability_reminder_at && new Date(expert.last_availability_reminder_at) > DAYS(14);
+    // v1.53.0: Der Takt kommt vom Profil, nicht mehr aus einer festen Zahl.
+    const { rhythmusVon } = require('../utils/verfuegbarkeit');
+    const due = nachfrageFaellig(latest, new Date(), expert);
+    // Die Drossel ist der zweite Riegel: Sie fängt ab, dass jemand durch eine
+    // kaputte oder fehlende Angabe täglich eine Mail bekommt. Sie muss mit dem
+    // gewählten Rhythmus mitgehen, sonst hätte Gregor weiter alle 14 Tage
+    // geschrieben bekommen, obwohl die Regel darüber längst schweigt.
+    const throttled = expert.last_availability_reminder_at
+      && new Date(expert.last_availability_reminder_at) > DAYS(rhythmusVon(expert));
     if (!due || throttled) continue;
     const token = signPurposeToken(expert.id, 'confirm-availability', '7d');
-    await getMailProvider().send({ to: expert.email, ...availabilityReminderMail(token, expert.vorname) });
+    await getMailProvider().send({
+      to: expert.email, ...availabilityReminderMail(token, expert.vorname, rhythmusVon(expert)),
+    });
     await db('experts').where({ id: expert.id }).update({ last_availability_reminder_at: db.fn.now() });
     await db('audit_log').insert({
       tenant_id: expert.tenant_id,

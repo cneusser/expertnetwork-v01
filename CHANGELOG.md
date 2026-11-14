@@ -2,6 +2,36 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.53.0 — Wie oft gefragt wird, entscheidet der Gefragte mit
+
+Gregor schrieb: "Alle 14 Tage ist mir allerdings zu häufig. Ich schlage vor,
+die Verfügbarkeit alle 8-12 Wochen abzufragen … Falls sich die Kadenz nicht
+anpassen lässt, melde ich mich von diesen Mails ab."
+
+Die vierzehn Tage standen seit dem ersten Tag in der Datei und hatte nie
+jemand geprüft. Die Drohung ist die ernstere Hälfte: Ein Experte ohne
+bestätigte Verfügbarkeit ist einer, den man keinem Kunden vorlegt. Eine zu
+häufige Frage kostet also genau das, was sie sichern soll.
+
+- Der Grundtakt ist jetzt 56 Tage statt 14. "Ausgebucht" bekommt das
+  Anderthalbfache, der Deckel ist das Doppelte (mindestens 90 Tage).
+- Jeder kann für sich 4, 8 oder 12 Wochen wählen — ohne Anmeldung, auf
+  derselben Seite, die er aus der Erinnerungsmail ohnehin öffnet. Jeder
+  Schritt dazwischen wäre einer, nach dem stattdessen die Abmeldung kommt.
+- Die Mail sagt selbst, wie oft sie kommt und wie man das ändert.
+- Du kannst den Takt in der Expertenakte setzen und zurücknehmen. Wer ihn
+  gesetzt hat, steht dabei.
+- Migration 0046.
+
+Beim Anheben ist mir ein Fehler unterlaufen, den die Tests gefunden haben:
+Die Datumsregel aus v1.33.0 nahm den späteren von Vorlauf und Grundtakt. Bei
+14 Tagen war das harmlos, bei 56 kippt es — wer "verfügbar ab in 30 Tagen"
+meldet, wäre erst 26 Tage nach diesem Datum gefragt worden. Die Mindestruhe
+hängt jetzt nicht mehr am Grundtakt.
+
+Die Umstellung ist keine Pause: Wer heute auf zwölf Wochen stellt, hat nicht
+ab heute Ruhe, sondern zwölf Wochen ab seiner letzten Bestätigung.
+
 ## v1.52.0 — Niemand erfährt seine Absage aus einer Tabelle
 
 Patrick Scheerer schrieb: "im System steht mittlerweile eine Absage, was sehr
