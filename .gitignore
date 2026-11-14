@@ -4,3 +4,29 @@ dist/
 .env
 *.log
 .DS_Store
+
+# Konfiguration der Programmierhilfen.
+#
+# Anlass: Apiiro fand im November 2026 ueber 104.000 Kopien von
+# .claude/settings.local.json in oeffentlichen GitHub-Depots, in rund 1.100
+# davon echte Zugangsdaten. Die Datei merkt sich freigegebene Befehle, und
+# steht in einem Befehl ein Passwort, steht es danach in der Datei. Der
+# Schutz haengt sonst an der globalen Ignore-Liste des jeweiligen Rechners
+# und greift nicht, wenn ein Ordner nachtraeglich zu einem Depot wird.
+.claude/
+.cursor/
+.aider*
+.continue/
+.codeium/
+*.local.json
+settings.local.json
+mcp.json
+.mcp.json
+
+# Was nach Zugangsdaten aussieht, hat hier nichts zu suchen.
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+.netrc
