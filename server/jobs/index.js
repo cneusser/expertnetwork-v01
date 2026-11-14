@@ -376,7 +376,22 @@ async function runVorregLoeschfrist() {
   };
 }
 
+/**
+ * v1.54.0 — Geplante Rundmails verschicken.
+ *
+ * Läuft alle paar Minuten, nicht im Tageslauf: "Montag um 9" soll Montag um
+ * 9 heißen und nicht Dienstag früh um 6.
+ *
+ * Die Regeln stehen in utils/rundmailPlan.js. Der Job ist bewusst dünn —
+ * was verschickt wird und was nicht, ist eine fachliche Frage und gehört
+ * nicht in den Wecker.
+ */
+async function runGeplanteRundmails() {
+  const { laufeGeplante } = require('../utils/rundmailPlan');
+  return laufeGeplante(db);
+}
+
 module.exports = {
   runAvailabilityReminders, runConsentJobs, runSearchAgents, runInviteLifecycle,
-  runProviderDigest, runProfilCheck, runVorregLoeschfrist,
+  runProviderDigest, runProfilCheck, runVorregLoeschfrist, runGeplanteRundmails,
 };

@@ -138,7 +138,14 @@ function RundmailTab() {
   const [body, setBody] = useState('');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  // v1.54.0: Eine Rundmail schreibt man abends und verschickt sie morgens.
+  const [wann, setWann] = useState('');
+  const [plaene, setPlaene] = useState([]);
+
+  const ladePlaene = () => api.get('/api/mails/rundmail/plan')
+    .then((d) => setPlaene(d.plaene)).catch(() => {});
   useEffect(() => { api.get(`/api/mails/rundmail/empfaenger?status=${status}`).then((d) => setAnzahl(d.anzahl)); }, [status]);
+  useEffect(() => { ladePlaene(); }, []);
   return (
     <div className="card">
       <h3>Rundmail an ein Segment</h3>
@@ -158,7 +165,38 @@ function RundmailTab() {
         <input type="text" value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
       <div className="field"><label>Text</label>
         <textarea rows={10} value={body} onChange={(e) => setBody(e.target.value)} style={{ width: '100%', fontFamily: 'inherit', fontSize: 14, lineHeight: 1.5 }} /></div>
-      <button className="btn" style={{ width: 'auto' }} disabled={busy || !subject || !body || !anzahl}
+      {/* v1.54.0: Der Zeitpunkt. Leer heißt sofort — das war der einzige
+          Weg, und für "Montag um 9" hieß er: Montag um 9 davorsitzen.
+
+          Die Eingabe ist Ortszeit des Browsers, verschickt wird ein
+          absoluter Zeitstempel. Der Server läuft in UTC, und "9 Uhr" meint
+          nie UTC. Derselbe Fehler hat in v1.38.0 schon einen Monatsbericht
+          um einen Monat verschoben. */}
+      <div className="field" style={{ maxWidth: 320 }}>
+        <label>Zeitpunkt <span className="muted">leer = sofort</span></label>
+        <input type="datetime-local" value={wann} onChange={(e) => setWann(e.target.value)} />
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      {wann && (
+        <button className="btn" style={{ width: 'auto' }} disabled={busy || !subject || !body || !anzahl}
+          onClick={async () => {
+            setBusy(true); setMsg(null);
+            try {
+              const d = await api.post('/api/mails/rundmail/plan', {
+                betreff: subject, body_text: body, segment: status,
+                geplant_fuer: new Date(wann).toISOString(),
+              });
+              setMsg({ ok: true, text: `Als Entwurf angelegt für ${d.empfaenger} Empfänger. Unten freigeben, sonst geht nichts raus.` });
+              setSubject(''); setBody(''); setWann('');
+              ladePlaene();
+            } catch (e) { setMsg({ ok: false, text: e.message }); } finally { setBusy(false); }
+          }}>
+          Versand planen
+        </button>
+      )}
+      <button className="btn" style={{ width: 'auto', ...(wann ? { background: 'transparent', border: '1px solid rgba(20,37,54,.25)', color: 'var(--navy)' } : {}) }}
+        disabled={busy || !subject || !body || !anzahl || Boolean(wann)}
         onClick={async () => {
           if (!window.confirm(`Rundmail jetzt an ${anzahl} Empfänger senden?`)) return;
           setBusy(true); setMsg(null);
@@ -168,8 +206,70 @@ function RundmailTab() {
             setSubject(''); setBody('');
           } catch (e) { setMsg({ ok: false, text: e.message }); } finally { setBusy(false); }
         }}>
-        {busy ? 'Wird versendet…' : 'Rundmail senden'}
+        {busy ? 'Wird versendet…' : 'Jetzt senden'}
       </button>
+      </div>
+
+      {/* Geplante Versände. Ein Entwurf geht nie von allein raus — das ist
+          der Unterschied zwischen einem Plan und einer Falle. */}
+      {plaene.length > 0 && (
+        <>
+          <h4 style={{ marginTop: 24, marginBottom: 6 }}>Geplant</h4>
+          <table className="table">
+            <tbody>
+              {plaene.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <strong>{p.betreff}</strong><br />
+                    <span className="muted" style={{ fontSize: 12.5 }}>
+                      {new Date(p.geplant_fuer).toLocaleString('de-DE', { dateStyle: 'full', timeStyle: 'short' })}
+                      {' · '}{p.segment === 'alle' ? 'alle mit Einwilligung' : 'freigegebene Experten'}
+                      {p.gesendet > 0 && ` · ${p.gesendet} verschickt`}
+                    </span>
+                    {p.fehler?.length > 0 && (
+                      <><br /><span className="muted" style={{ fontSize: 12 }}>
+                        {p.fehler.length} Fehler: {p.fehler.slice(0, 2).join('; ')}
+                      </span></>
+                    )}
+                  </td>
+                  <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                    <span className={`status status-${
+                      p.status === 'versendet' ? 'freigegeben'
+                        : p.status === 'freigegeben' ? 'registriert' : 'inaktiv'}`}>
+                      {p.status === 'entwurf' ? 'nicht freigegeben' : p.status}
+                    </span>
+                    <br />
+                    {p.status === 'entwurf' && (
+                      <button type="button" className="tab" style={{ padding: 0, color: 'var(--navy)' }}
+                        onClick={async () => {
+                          const d = await api.get(`/api/mails/rundmail/empfaenger?status=${p.segment}`);
+                          if (!window.confirm(`Freigeben? Geht am ${new Date(p.geplant_fuer).toLocaleString('de-DE')} an ${d.anzahl} Empfänger.`)) return;
+                          try {
+                            const r = await api.post(`/api/mails/rundmail/plan/${p.id}/freigeben`, { empfaenger: d.anzahl });
+                            setMsg({ ok: true, text: r.message });
+                          } catch (e) { setMsg({ ok: false, text: e.message }); }
+                          ladePlaene();
+                        }}>freigeben</button>
+                    )}
+                    {['entwurf', 'freigegeben'].includes(p.status) && (
+                      <>
+                        {p.status === 'freigegeben' && <br />}
+                        <button type="button" className="tab"
+                          style={{ padding: 0, color: 'var(--grey-600)', fontSize: 12.5 }}
+                          onClick={async () => {
+                            const r = await api.post(`/api/mails/rundmail/plan/${p.id}/abbrechen`);
+                            setMsg({ ok: true, text: r.message });
+                            ladePlaene();
+                          }}>{p.status === 'freigegeben' ? 'Freigabe zurücknehmen' : 'verwerfen'}</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </div>
   );
 }

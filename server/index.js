@@ -21,7 +21,7 @@ const vendorRoutes = require('./routes/vendor');
 const tenantRoutes = require('./routes/tenants');
 const aiRoutes = require('./routes/ai');
 const publicRoutes = require('./routes/public');
-const { runAvailabilityReminders, runConsentJobs, runSearchAgents, runInviteLifecycle, runProviderDigest, runProfilCheck, runVorregLoeschfrist } = require('./jobs');
+const { runAvailabilityReminders, runConsentJobs, runSearchAgents, runInviteLifecycle, runProviderDigest, runProfilCheck, runVorregLoeschfrist, runGeplanteRundmails } = require('./jobs');
 const { startScheduler } = require('./scheduler');
 
 // Ein fehlgeschlagener Mail-Versand o. ä. darf den Server nie mitreißen.
@@ -159,6 +159,9 @@ async function start() {
   // Tageslauf, PHALANX_SYNC_INTERVALL_MIN=0 schaltet ihn ab.
   const { laufAlleMandanten } = require('./sync/phalanxpool');
   registerIntervallJob('phalanx-pool-sync', process.env.PHALANX_SYNC_INTERVALL_MIN || 30, laufAlleMandanten);
+  // v1.54.0: Alle fünf Minuten, damit "Montag um 9" auch Montag um 9 heißt.
+  // Der Job tut nichts, solange nichts freigegeben und fällig ist.
+  registerIntervallJob('rundmail-geplant', process.env.RUNDMAIL_INTERVALL_MIN || 5, runGeplanteRundmails);
 
   // v1.40.0: Stunden nach Phalanx OS. Einmal am Tag reicht, Leistungsnachweise
   // ändern sich nicht im Minutentakt. Wer früher will, drückt den Knopf.

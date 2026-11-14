@@ -2,6 +2,34 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.54.0 — Eine Rundmail, die zu einer bestimmten Zeit hinausgeht
+
+Bisher konnte eine Rundmail nur sofort raus. Für "Montag um 9" hieß das:
+Montag um 9 selbst davorsitzen. Eine Mail an alle ist aber genau die Sorte
+Nachricht, die man abends in Ruhe schreibt und morgens verschickt haben will.
+
+- Versand planen statt nur sofort senden. Ein Plan ist zuerst ein Entwurf
+  und geht nie von allein raus — auch nicht, wenn sein Zeitpunkt vorbei ist.
+  Das ist der Unterschied zwischen einem geplanten Versand und einer Falle.
+- Beim Freigeben muss die Empfängerzahl bestätigt werden, die du gesehen
+  hast. Zwischen Schreiben und Freigeben können Leute dazugekommen sein oder
+  ihre Einwilligung widerrufen haben; wer "an 412" freigibt, soll nicht an
+  530 verschicken.
+- Abbrechen bis zur letzten Minute. Ein laufender Versand lässt sich nicht
+  zurückholen, der Rest bleibt stehen.
+- Versand in Portionen mit mitgeschriebenem Stand: Bricht der Lauf ab, macht
+  der nächste dort weiter und schreibt niemanden zweimal an.
+- Ein Plan, dessen Zeitpunkt mehr als sechs Stunden zurückliegt, geht gar
+  nicht mehr raus. Eine Ankündigung "ab Montag", die am Donnerstag ankommt,
+  weil ein Dienst stand, ist schlimmer als keine.
+- Der Zeitpunkt ist ein absoluter Zeitstempel, die Oberfläche rechnet aus der
+  Ortszeit um. Der Server läuft in UTC, und "9 Uhr" meint das nie.
+- Migration 0047, neuer Job alle fünf Minuten.
+
+Beim Bauen gefunden: "Entwurf verwerfen" setzte den Entwurf wieder auf
+Entwurf, tat also nichts. Drei Lagen — läuft schon, freigegeben, Entwurf —
+brauchen drei Ergebnisse.
+
 ## v1.53.0 — Wie oft gefragt wird, entscheidet der Gefragte mit
 
 Gregor schrieb: "Alle 14 Tage ist mir allerdings zu häufig. Ich schlage vor,
