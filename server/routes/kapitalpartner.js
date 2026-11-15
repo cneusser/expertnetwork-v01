@@ -47,10 +47,22 @@ const schema = z.object({
   telefon: z.string().max(40).nullable().optional(),
   webseite: z.string().max(300).nullable().optional(),
   linkedin: z.string().max(300).nullable().optional(),
-  finanzierungsarten: z.array(z.string()).optional(),
-  objektarten: z.array(z.string()).optional(),
-  branchen: z.array(z.string()).optional(),
-  bonitaet: z.array(z.string()).optional(),
+  /*
+   * v1.55.0 — Obergrenzen, weil es ohne sie keine gibt.
+   *
+   * Die Werte kommen aus Auswahlfeldern mit einer Handvoll Eintraegen; eine
+   * Liste mit zehntausend Elementen ist kein Nutzer, sondern ein Versuch.
+   * Zod 3 arbeitet eine solche Liste vollstaendig ab, bevor irgendeine
+   * Pruefung greift (Sicherheitshinweis GHSA-mrhx-c7xc-m3w5), und der
+   * Speicher dafuer kommt aus dem laufenden Betrieb.
+   *
+   * Die Begrenzung der Einzelwerte gehoert dazu: Dreissig Zeichenketten
+   * ohne Laengengrenze sind dasselbe Problem in kleiner.
+   */
+  finanzierungsarten: z.array(z.string().max(120)).max(30).optional(),
+  objektarten: z.array(z.string().max(120)).max(30).optional(),
+  branchen: z.array(z.string().max(120)).max(30).optional(),
+  bonitaet: z.array(z.string().max(120)).max(30).optional(),
   volumen_von_eur: z.number().int().min(0).max(1000000000).nullable().optional(),
   volumen_bis_eur: z.number().int().min(0).max(1000000000).nullable().optional(),
   regionen: z.string().max(200).nullable().optional(),

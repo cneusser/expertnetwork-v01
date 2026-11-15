@@ -39,7 +39,9 @@ const projectSchema = z.object({
   ort: z.string().max(100).nullable().optional(),
   arbeitsmodell: z.enum(['remote', 'hybrid', 'vor_ort']).nullable().optional(),
   status: z.enum(['entwurf', 'eingereicht', 'offen', 'besetzt', 'geschlossen']).optional(),
-  skill_ids: z.array(z.number().int()).optional(),
+  // v1.55.0: Obergrenze. Ein Projekt mit mehr als 200 Faehigkeiten gibt es
+  // nicht; eine Liste mit hunderttausend Zahlen schon, wenn man sie laesst.
+  skill_ids: z.array(z.number().int()).max(200).optional(),
 });
 
 async function expertMatchInput(expertId) {

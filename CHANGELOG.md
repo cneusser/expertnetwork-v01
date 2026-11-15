@@ -2,6 +2,41 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.55.0 — Pakete auf einen sicheren Stand
+
+Die Codepruefung vom 15.11.2026 meldete serverseitig 13 Verwundbarkeiten,
+davon 1 kritische und 6 hohe. Nach diesem Durchgang sind es 8, alle mittel
+bis auf eine.
+
+Behoben ohne Bruchrisiko (`npm audit fix`):
+
+- `proxy-addr` 2.0.7 bis 2.0.8 — die kritische. IP-Spoofing ueber
+  IPv4-in-IPv6-Adressen, und wir werten die Herkunftsadresse fuer
+  Ratenbegrenzung und Protokoll aus.
+- `multer` 2.2.0 bis 2.5.0 — sechs Meldungen zu Dienstverweigerung beim
+  Hochladen, darunter ein Umgehen der Groessengrenze.
+- `body-parser` 1.20.9, `brace-expansion` 2.1.8. `image-size` ist mit der
+  Aktualisierung ganz aus dem Baum gefallen.
+
+Eigene Korrektur statt Hauptversionssprung:
+
+- Fuenf Eingabelisten hatten keine Obergrenze (`kapitalpartner.js`,
+  `projects.js`). Genau darueber greift die zod-Meldung GHSA-mrhx-c7xc-m3w5:
+  Zod arbeitet eine Liste vollstaendig ab, bevor eine Pruefung greift. Die
+  Grenzen stehen jetzt da, die Einzelwerte sind ebenfalls begrenzt. Der
+  Rumpf war ohnehin auf 1 MB begrenzt; zusammen ist der Weg zu.
+
+Nicht gemacht, mit Begruendung:
+
+- `archiver` 8.0.0 wurde versucht und zurueckgenommen: Das Paket laedt
+  nicht, ein ESM-Konflikt zwischen `minimatch` und `brace-expansion`. Fuenf
+  der acht Restmeldungen haengen daran, alle mittel.
+- Express 5 und zod 4 bleiben offen, siehe Bewertung im Commit.
+
+Geprueft: Gesamttestlauf 439 gruen, Build sauber, Upload mit gueltigem PDF,
+getarntem ZIP, Ueberlaenge, Abruf, fehlender Anmeldung und fremdem Konto
+durchgespielt.
+
 ## v1.54.0 — Eine Rundmail, die zu einer bestimmten Zeit hinausgeht
 
 Bisher konnte eine Rundmail nur sofort raus. Für "Montag um 9" hieß das:
