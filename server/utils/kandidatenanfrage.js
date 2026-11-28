@@ -70,8 +70,38 @@ function kandidatenSicht(projekt) {
     arbeitsmodell: projekt.arbeitsmodell,
     must: liste(projekt.must_json),
     nice: liste(projekt.nice_json),
-    // Kein Kunde, kein Vermittler, kein Budget. Der Satz wird mit dem
-    // Kandidaten einzeln besprochen, nicht in einer Rundanfrage verhandelt.
+    // v1.60.0: Die Zahl der Beratungstage sagt bei unregelmäßigen Mandaten
+    // mehr als ein Prozentsatz. "Vier Tage im Monat" plant man anders als
+    // "40 Prozent".
+    beratungstage: projekt.beratungstage || null,
+
+    /*
+     * v1.60.0 — Der Kundensatz steht drin, die Marge nicht.
+     *
+     * Bis hierher stand hier gar nichts zum Geld, mit der Begründung, der
+     * Satz werde einzeln besprochen. Das stimmt für die Verhandlung, nicht
+     * für die Entscheidung: Wer nicht weiß, ob es um 800 oder 1.800 geht,
+     * sagt entweder zu früh ja oder gar nichts. Beides kostet eine Runde.
+     */
+    satz: require('./satzrechnung').fuerKandidat({
+      kundeCent: projekt.satz_kunde_cent,
+      einheit: projekt.satz_einheit,
+      spesenRegel: projekt.spesen_regel,
+      spesenHinweis: projekt.spesen_hinweis,
+    }),
+
+    /*
+     * Das Interviewfenster. Steht es in der Anfrage, beantwortet der
+     * Kandidat die Terminfrage gleich mit, und die Terminfindung ist
+     * erledigt, bevor sie beginnt.
+     */
+    interview: projekt.interview_von ? {
+      von: projekt.interview_von,
+      bis: projekt.interview_bis,
+      hinweis: projekt.interview_hinweis || null,
+    } : null,
+
+    // Kein Kunde, kein Vermittler, keine Marge.
   };
 }
 

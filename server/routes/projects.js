@@ -42,7 +42,39 @@ const projectSchema = z.object({
   // v1.55.0: Obergrenze. Ein Projekt mit mehr als 200 Faehigkeiten gibt es
   // nicht; eine Liste mit hunderttausend Zahlen schon, wenn man sie laesst.
   skill_ids: z.array(z.number().int()).max(200).optional(),
+
+  /*
+   * v1.60.0 — Satz, Spesen und Termin als Felder.
+   *
+   * Der Kundensatz ist ausdrücklich der Kundensatz. Das Feld, in dem bei
+   * v1.47.1 ein Stundensatz stand, hieß "Tagessatz" und sagte nicht, wessen.
+   */
+  satz_kunde_cent: z.number().int().min(0).max(100000000).nullable().optional(),
+  satz_einheit: z.enum(['tag', 'stunde']).optional(),
+  spesen_regel: z.enum(['frei', 'pauschale', 'nach_aufwand', 'im_satz']).nullable().optional(),
+  spesen_hinweis: z.string().max(300).nullable().optional(),
+  beratungstage: z.number().int().min(0).max(2000).nullable().optional(),
+  interview_von: z.string().nullable().optional(),
+  interview_bis: z.string().nullable().optional(),
+  interview_hinweis: z.string().max(300).nullable().optional(),
 });
+
+/**
+ * Was an den Sätzen eines Projekts auffällt.
+ *
+ * Wird beim Anlegen und Ändern zurückgegeben, nicht erst beim Vorlegen.
+ * Der 210-Euro-Vorfall aus v1.47.1 wäre hier aufgefallen, zwei Schritte
+ * bevor er bei einem Kunden ankam.
+ */
+function satzWarnungen(project) {
+  const { warnungen } = require('../utils/satzrechnung');
+  const { STANDARD_AUFSCHLAG } = require('../utils/vorlage');
+  return warnungen({
+    kundeCent: project.satz_kunde_cent,
+    einheit: project.satz_einheit || 'tag',
+    aufschlagProzent: STANDARD_AUFSCHLAG,
+  });
+}
 
 async function expertMatchInput(expertId) {
   const [skills, latestAvail, latestRate, latestCv, takt] = await Promise.all([
@@ -375,7 +407,7 @@ router.post('/', requireRole('admin'), async (req, res) => {
   }
   await req.audit({ action: 'project.create', resource: 'projects', resourceId: project.id, newValue: { name: project.name } });
   res.locals.auditLogged = true;
-  res.status(201).json({ ok: true, project });
+  res.status(201).json({ ok: true, project, warnungen: satzWarnungen(project) });
 });
 
 router.get('/:id(\\d+)', requireRole('admin'), async (req, res) => {
@@ -455,7 +487,9 @@ router.put('/:id(\\d+)', requireRole('admin'), async (req, res) => {
       if (r.gesendet) console.log(`Match-Alerts fuer Projekt ${aktuell.referenz || aktuell.id}: ${r.gesendet} Mail(s)`);
     }).catch((e) => console.error('Match-Alerts:', e.message));
   }
-  res.json({ ok: true });
+  // v1.60.0: Auffälligkeiten am Satz zurückgeben, nicht erst beim Vorlegen.
+  const aktualisiert = await db('projects').where({ id: project.id }).first();
+  res.json({ ok: true, warnungen: satzWarnungen(aktualisiert) });
 });
 
 /** Kandidat in die Pipeline aufnehmen (Admin, aus den Matching-Vorschlägen). */

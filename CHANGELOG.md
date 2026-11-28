@@ -2,6 +2,39 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.60.0 — Satz, Spesen und Termin stehen in der Anfrage
+
+Letzte Etappe aus dem Klaiton-Vergleich. Drei Dinge, die bisher im Gespraech
+geklaert wurden und deshalb in jedem Vorgang einzeln Zeit kosteten.
+
+**Der Kundensatz, getrennt vom Einkauf.** `tagessatz_von_eur` stand schon am
+Projekt, aber ohne Angabe, welche Seite gemeint ist. Genau daran ist v1.47.1
+gescheitert: In einem Feld stand ein Stundensatz, und heraus kamen 210 EUR am
+Tag fuer einen Geschaeftsfuehrer.
+
+- `satz_kunde_cent` ist ausdruecklich das, was der Kunde zahlt, mit einer
+  Einheit daneben: Tag oder Stunde. Nie wieder raten.
+- Gerechnet wird in eine Richtung, vom Kundensatz zum Einkauf. Und richtig
+  herum: 1.680 bei 20 Prozent sind 1.400 Einkauf, nicht 1.344.
+- Gewarnt wird beim Anlegen und beim Aendern, nicht erst beim Vorlegen. Ein
+  Tagessatz unter 400 EUR fragt zurueck, ob ein Stundensatz gemeint war.
+
+**Die Spesenregelung** ist ein Feld am Projekt statt eines Satzes, den jemand
+in eine Notiz schreibt. Vier Faelle, in jeder Unterlage gleich.
+
+**Das Interviewfenster** steht in der Kandidatenanfrage. Der Kandidat
+beantwortet die Terminfrage beim Interessebekunden mit, und die Terminfindung
+ist erledigt, bevor sie beginnt. Damit ist die seit Wochen offene Etappe D
+kleiner geworden, statt gebaut zu werden.
+
+Was der Kandidat sieht: den Kundensatz und die Spesenregel. Nicht die Marge.
+Klaiton legt seinen Anteil offen, weil er dort immer 25 Prozent betraegt und
+nachrechenbar ist; bei Aufschlaegen, die je Kunde verschieden sind, schafft
+Offenlegung nur Verhandlungsdruck im Einzelfall, ohne dass der Kandidat mehr
+bekaeme.
+
+Migration 0051.
+
 ## v1.59.0 — Eine Pflichtanforderung kostet keine Punkte, sie schliesst aus
 
 Bis hierher zaehlte das Matching: Wer sieben von zehn Anforderungen

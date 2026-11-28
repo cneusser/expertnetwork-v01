@@ -49,6 +49,10 @@ const antwortSchema = z.object({
   auslastung: z.string().max(40).nullable().optional(),
   notiz: z.string().max(2000).nullable().optional(),
   wunsch_satz_eur: z.number().int().min(0).max(10000).nullable().optional(),
+  // v1.60.0: Die Terminfrage wird mitbeantwortet, wenn ein Fenster
+  // genannt ist. Das erspart eine ganze Runde Abstimmung.
+  interview_antwort: z.enum(['passt', 'passt_nicht', 'unklar']).nullable().optional(),
+  interview_notiz: z.string().max(300).nullable().optional(),
 });
 
 /** Die Antwort des Kandidaten. Lässt sich ändern, solange nichts weiterging. */
@@ -76,10 +80,23 @@ router.post('/:token', async (req, res) => {
   });
   if (!r.ok) return res.status(404).json({ error: 'Diese Anfrage gibt es nicht.' });
 
+  // v1.60.0: Die Terminangabe getrennt verbuchen. Sie gehört zur Antwort,
+  // ist aber auch ohne Interesse sinnvoll — "diese Woche gar nicht" ist
+  // eine Auskunft, die beim nächsten Projekt noch gilt.
+  if (d.interview_antwort) {
+    await db('applications').where({ anfrage_token: req.params.token }).update({
+      interview_antwort: d.interview_antwort,
+      interview_notiz: d.interview_notiz || null,
+      interview_antwort_am: new Date(),
+    });
+  }
+
   res.json({
     ok: true,
     message: d.interesse
-      ? 'Danke, notiert. Ich melde mich, sobald es weitergeht.'
+      ? (d.interview_antwort === 'passt'
+        ? 'Danke, notiert — und der Termin passt. Ich melde mich, sobald es weitergeht.'
+        : 'Danke, notiert. Ich melde mich, sobald es weitergeht.')
       : 'Danke für die Rückmeldung. Dann melde ich mich beim nächsten Mal mit etwas Passenderem.',
     spaet: r.spaet,
   });
