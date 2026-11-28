@@ -2,6 +2,44 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.58.0 — Was geprueft ist, zaehlt anders als was behauptet ist
+
+Dritte Etappe aus dem Klaiton-Vergleich, und die, die am schwersten
+nachzumachen ist: Eine bestaetigte Referenz kann kein Wettbewerber
+vorweisen, der sie nie erhoben hat.
+
+**Referenzen bekommen einen Status, der etwas bedeutet.** Vier Stufen:
+offen, selbst bestaetigt, vom Haus bestaetigt, vom Auftraggeber bestaetigt.
+Nur die letzte kann ein Kunde nicht anzweifeln.
+
+- Ein Bestaetigungslink fuer den damaligen Auftraggeber, 30 Tage gueltig,
+  ohne Konto. Dieselbe Mechanik wie die Kundenbewertung aus v1.15.0.
+- Der Link geht **nicht** von allein raus. Einen ehemaligen Auftraggeber
+  anzuschreiben ist eine Beziehungsentscheidung, keine Systemfunktion.
+- Wer per Link hereinkommt, sieht genau eine Referenz. Nicht das Profil,
+  nicht die anderen Mandate, nicht den Tagessatz.
+- Der Name des Bestaetigenden bleibt im Haus. Er ist der Beleg, falls
+  jemand nachfragt, nicht das Verkaufsargument.
+- Ein Widerspruch wird genauso festgehalten wie eine Zustimmung. Wer "so
+  war das nicht" antwortet, hat etwas Wichtiges gesagt.
+- Im Profilvorschlag steht "4 von 6 Referenzen bestaetigt". Gezaehlt wird
+  nur, wofuer jemand anderes geradesteht; die Selbstauskunft zaehlt nicht
+  mit, sonst waere die Zahl wertlos.
+
+**Skills bekommen eine Skala mit Ankern.** Drei Stufen statt Freitext:
+Grundkenntnis (bis 3 Jahre oder 2 Projekte), Fortgeschritten (3 bis 5),
+Experte (mehr als 5). Die Anker sind der ganze Trick — ohne sie ist jeder
+ueberall Experte.
+
+Dazu etwas, das Klaiton nicht kann: Seit v1.57.0 stehen die Referenzen mit
+Branche und Zeitraum in der Datenbank, also laesst sich gegenrechnen. Wer
+sich hoeher einstuft, als seine Referenzen hergeben, bekommt einen Hinweis
+— keine Ablehnung. Vielleicht hat er Erfahrung, die er nie erfasst hat.
+
+Migration 0049. `expert_skills.level` bleibt stehen; eine Spalte zu
+loeschen, in der zweihundert Menschen etwas eingetragen haben, waere
+vermessen.
+
 ## v1.57.1 — Die Pruefliste behauptet weniger und sagt mehr
 
 Ein Probelauf gegen eine echte Karriereliste hat die Erkennung aus v1.57.0

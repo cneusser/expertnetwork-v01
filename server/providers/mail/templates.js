@@ -131,4 +131,4 @@ function searchAgentMail(searchName, hits) {
   };
 }
 
-module.exports = { verificationMail, passwordResetMail, availabilityReminderMail, inviteMail, reconsentMail, searchAgentMail };
+module.exports = { APP_URL, verificationMail, passwordResetMail, availabilityReminderMail, inviteMail, reconsentMail, searchAgentMail };

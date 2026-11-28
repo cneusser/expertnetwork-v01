@@ -21,6 +21,7 @@ import MarkenUmschalter from './components/MarkenUmschalter';
 import AdminAbrechnung from './pages/AdminAbrechnung';
 import AdminAnsprache from './pages/AdminAnsprache';
 import Bewertung from './pages/Bewertung';
+import ReferenzBestaetigen from './pages/ReferenzBestaetigen';
 import ProviderPortal from './pages/ProviderPortal';
 import Mitmachen from './pages/Mitmachen';
 import AdminSkills from './pages/AdminSkills';
@@ -69,6 +70,8 @@ export default function App() {
           <Route path="/kapitalpartner" element={<KapitalpartnerWerden />} />
           <Route path="/mitmachen" element={<Mitmachen />} />
           <Route path="/bewertung" element={<Bewertung />} />
+          {/* v1.58.0: Ein ehemaliger Auftraggeber bestätigt eine Referenz. Kein Konto. */}
+          <Route path="/referenz" element={<ReferenzBestaetigen />} />
           <Route path="/register" element={<Register />} />
           <Route path="/register-kunde" element={<RegisterKunde />} />
           <Route path="/verify" element={<VerifyEmail />} />

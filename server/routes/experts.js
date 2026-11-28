@@ -1906,6 +1906,101 @@ router.delete('/me/career-steps/:sid(\\d+)', async (req, res) => {
   res.json({ ok: true });
 });
 
+/* ============ v1.58.0 Bestätigung und Skill-Stufe ======================== */
+
+const bestaetigung = require('../utils/referenzbestaetigung');
+const skillstufe = require('../utils/skillstufe');
+
+/**
+ * Einen Bestätigungslink erzeugen.
+ *
+ * Verschickt wird hier nichts. Einen ehemaligen Auftraggeber anzuschreiben
+ * ist eine Beziehungsentscheidung; die Mail formulierst du, und sie geht
+ * über den gewohnten Weg raus.
+ */
+router.post('/:id(\\d+)/referenzen/:rid(\\d+)/bestaetigungslink', requireRole('admin'), async (req, res) => {
+  const r = await bestaetigung.linkErzeugen(db, {
+    referenzId: Number(req.params.rid), tenantId: req.user.tenantId,
+    email: req.body?.email || null,
+  });
+  if (!r.ok) {
+    const texte = {
+      nicht_gefunden: [404, 'Referenz nicht gefunden'],
+      schon_bestaetigt: [409, 'Diese Referenz ist bereits bestätigt.'],
+    };
+    const [code, text] = texte[r.grund] || [400, 'Link nicht möglich'];
+    return res.status(code).json({ error: text });
+  }
+  const { APP_URL } = require('../providers/mail/templates');
+  res.json({
+    ok: true,
+    link: `${APP_URL()}/referenz?token=${r.token}`,
+    gueltig_bis: r.gueltig_bis,
+    hinweis: 'Der Link geht nicht von allein raus. Schick ihn, wenn du so weit bist.',
+  });
+});
+
+/**
+ * Selbst bestätigen oder fürs Haus bestätigen.
+ *
+ * "haus" heißt: Du hast das Mandat begleitet und stehst dafür ein. Das ist
+ * weniger wert als die Auskunft des Auftraggebers, aber mehr als nichts —
+ * und bei den Mandaten, die über dich liefen, weißt du es ja wirklich.
+ */
+router.post('/:id(\\d+)/referenzen/:rid(\\d+)/status', requireRole('admin'), async (req, res) => {
+  const status = String(req.body?.status || '');
+  if (!['offen', 'selbst', 'haus'].includes(status)) {
+    return res.status(400).json({ error: 'Diesen Status gibt es hier nicht. Die Bestätigung durch den Auftraggeber läuft über den Link.' });
+  }
+  const ref = await db('projektreferenzen')
+    .where({ id: Number(req.params.rid), tenant_id: req.user.tenantId }).first();
+  if (!ref) return res.status(404).json({ error: 'Referenz nicht gefunden' });
+  if (ref.status === 'auftraggeber') {
+    return res.status(409).json({ error: 'Der Auftraggeber hat bestätigt. Das überschreiben wir nicht.' });
+  }
+
+  await db('projektreferenzen').where({ id: ref.id }).update({ status, updated_at: new Date() });
+  await req.audit({
+    action: 'referenz.status', resource: 'projektreferenzen', resourceId: ref.id,
+    oldValue: { status: ref.status }, newValue: { status },
+  });
+  res.locals.auditLogged = true;
+  res.json({ ok: true });
+});
+
+/**
+ * Eine Fähigkeit einstufen.
+ *
+ * Der Hinweis aus den Referenzen kommt mit zurück — nicht als Urteil,
+ * sondern als Angebot: "Deine Referenzen sprechen für Stufe 2."
+ */
+router.put('/me/skills/:sid(\\d+)/stufe', async (req, res) => {
+  const expert = await ownExpert(req);
+  if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
+
+  const stufe = req.body?.stufe === null ? null : Number(req.body?.stufe);
+  if (stufe !== null && !skillstufe.GUELTIGE_STUFEN.includes(stufe)) {
+    return res.status(400).json({ error: 'Bitte eine Stufe von 1 bis 3 wählen.' });
+  }
+
+  const zuordnung = await db('expert_skills as es')
+    .join('skills as s', 's.id', 'es.skill_id')
+    .where('es.id', Number(req.params.sid)).andWhere('es.expert_id', expert.id)
+    .select('es.id', 's.name').first();
+  if (!zuordnung) return res.status(404).json({ error: 'Diese Fähigkeit steht nicht in deinem Profil.' });
+
+  await db('expert_skills').where({ id: zuordnung.id })
+    .update({ stufe, stufe_am: stufe === null ? null : new Date() });
+
+  const referenzen = await require('../utils/projektreferenzen').liste(db, expert.id);
+  res.json({ ok: true, hinweis: skillstufe.hinweis(referenzen, zuordnung.name, stufe) });
+});
+
+/** Was die Oberfläche braucht, um die Skala zu erklären. */
+router.get('/skillstufen', async (req, res) => {
+  res.json({ stufen: skillstufe.STUFEN });
+});
+
 /* ===================== v1.57.0 Projektreferenzen ========================= */
 
 const refs = require('../utils/projektreferenzen');
@@ -1926,11 +2021,15 @@ const referenzSchema = z.object({
 router.get('/me/referenzen', async (req, res) => {
   const expert = await ownExpert(req);
   if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
+  const liste = await refs.liste(db, expert.id);
   res.json({
-    referenzen: await refs.liste(db, expert.id),
+    referenzen: liste,
     // Die Prüfliste kommt gleich mit: Wer seine Referenzen ansieht, ist
     // in der Stimmung, auch die übrigen einzuordnen.
     vorschlaege: await refs.vorschlaege(db, expert.id),
+    // v1.58.0: "4 von 6 bestätigt" — die Zahl, die ein Kunde nicht
+    // anzweifeln kann, weil sie sich nicht behaupten lässt.
+    stand: bestaetigung.stand(liste),
   });
 });
 
@@ -2015,9 +2114,11 @@ router.post('/me/referenzen/uebernehmen/:sid(\\d+)', async (req, res) => {
 router.get('/:id(\\d+)/referenzen', requireRole('admin'), async (req, res) => {
   const expert = await db('experts').where({ id: req.params.id, tenant_id: req.user.tenantId }).first();
   if (!expert) return res.status(404).json({ error: 'Experte nicht gefunden' });
+  const liste = await refs.liste(db, expert.id);
   res.json({
-    referenzen: await refs.liste(db, expert.id),
+    referenzen: liste,
     vorschlaege: await refs.vorschlaege(db, expert.id),
+    stand: bestaetigung.stand(liste),
   });
 });
 

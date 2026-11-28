@@ -299,6 +299,16 @@ async function baue(db, {
          * zugestimmt hat, in fremden Unterlagen aufzutauchen.
          */
         referenzen: referenzenFuerKunden(await projektreferenzen.liste(db, e.id), anforderungen),
+        /*
+         * v1.58.0 — "4 von 6 Referenzen bestätigt".
+         *
+         * Die eine Zahl, die ein Kunde nicht anzweifeln kann, weil sie
+         * sich nicht behaupten lässt. Gezählt wird nur, wofür jemand
+         * anderes geradesteht: das Haus oder der damalige Auftraggeber.
+         * Die Selbstauskunft zählt nicht mit, sonst wäre die Zahl wertlos.
+         */
+        referenz_stand: require('./referenzbestaetigung')
+          .stand(await projektreferenzen.liste(db, e.id)),
         verfuegbarkeit: avail ? {
           status: avail.status,
           ab_datum: avail.ab_datum,
@@ -367,6 +377,7 @@ async function fuerEmpfaenger(db, vorlage) {
         // Bauen der Vorlage festgehalten wurde — ohne Klarnamen des
         // damaligen Auftraggebers und ohne Volumen in Euro.
         referenzen: j.referenzen || [],
+        referenz_stand: j.referenz_stand || null,
         verfuegbarkeit: j.verfuegbarkeit || null,
         // Nur der Verkaufssatz. Was der Experte nimmt, geht den Empfänger nichts an.
         tagessatz_cent: p.satz_kunde_cent,

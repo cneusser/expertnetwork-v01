@@ -292,6 +292,70 @@ router.post('/bewertung/:token', async (req, res) => {
  * Es geht keine automatische Mail an den Absender raus, nur eine interne
  * Benachrichtigung an das Büro. Sie-Form, weil das die Kundenseite ist.
  */
+/* ============ v1.58.0 Referenz bestätigen (ohne Anmeldung) ============== */
+
+const bestaetigung = require('../utils/referenzbestaetigung');
+
+/**
+ * Was der damalige Auftraggeber sieht.
+ *
+ * Eine Referenz, ein Name, ein Zeitraum. Nicht das Profil, nicht die
+ * anderen Mandate, nicht den Tagessatz. Wer per Link hereinkommt, hat
+ * keinen Anspruch auf mehr, und der Experte hat ein Interesse daran, dass
+ * es dabei bleibt.
+ */
+router.get('/referenz/:token', async (req, res) => {
+  const r = await bestaetigung.ansicht(db, req.params.token);
+  if (!r.ok) {
+    const texte = {
+      nicht_gefunden: [404, 'Dieser Link ist uns nicht bekannt.'],
+      schon_beantwortet: [409, 'Diese Anfrage wurde bereits beantwortet. Vielen Dank.'],
+      abgelaufen: [410, 'Dieser Link ist abgelaufen. Bitte fordern Sie einen neuen an.'],
+    };
+    const [code, text] = texte[r.grund] || [400, 'Der Link gilt nicht.'];
+    return res.status(code).json({ error: text });
+  }
+  res.json(r.referenz);
+});
+
+/** Die Antwort. Ein Nein wird genauso festgehalten wie ein Ja. */
+router.post('/referenz/:token', async (req, res) => {
+  const r = await bestaetigung.antwortVerbuchen(db, {
+    token: req.params.token,
+    bestaetigt: req.body?.bestaetigt === true,
+    name: req.body?.name,
+    rolle: req.body?.rolle,
+    kommentar: req.body?.kommentar,
+  });
+
+  if (!r.ok) {
+    const texte = {
+      nicht_gefunden: [404, 'Dieser Link ist uns nicht bekannt.'],
+      schon_beantwortet: [409, 'Diese Anfrage wurde bereits beantwortet.'],
+      abgelaufen: [410, 'Dieser Link ist abgelaufen.'],
+      kein_name: [400, 'Bitte nennen Sie uns Ihren Namen.'],
+    };
+    const [code, text] = texte[r.grund] || [400, 'Das hat nicht geklappt.'];
+    return res.status(code).json({ error: text });
+  }
+
+  // Protokolliert wird beides. Ein Widerspruch ist die wichtigere Auskunft.
+  await db('audit_log').insert({
+    tenant_id: r.referenz.tenant_id,
+    action: r.bestaetigt ? 'referenz.bestaetigt' : 'referenz.widersprochen',
+    resource: 'projektreferenzen',
+    resource_id: r.referenz.id,
+    new_value_json: JSON.stringify({ titel: r.referenz.titel }),
+  }).catch(() => {});
+
+  res.json({
+    ok: true,
+    message: r.bestaetigt
+      ? 'Vielen Dank. Wir haben Ihre Bestätigung vermerkt.'
+      : 'Danke für Ihre Rückmeldung. Wir gehen der Sache nach.',
+  });
+});
+
 router.post('/kapitalpartner-bewerbung', async (req, res) => {
   const { FINANZIERUNGSARTEN, BONITAET } = require('./kapitalpartner');
   const b = req.body || {};
