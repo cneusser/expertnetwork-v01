@@ -2,6 +2,30 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.57.1 — Die Pruefliste behauptet weniger und sagt mehr
+
+Ein Probelauf gegen eine echte Karriereliste hat die Erkennung aus v1.57.0
+widerlegt: "Consultant bei KPMG" und "Senior Consultant bei Weissman & Cie."
+wurden als Mandate vorgeschlagen. Beides waren Festanstellungen. Beratungen
+beschaeftigen Consultants fest; das Wort allein sagt gar nichts.
+
+Zwei von sechs Vorschlaegen falsch — eine Liste mit dieser Quote wird nach
+dem zweiten Mal nicht mehr gelesen.
+
+- Drei Einstufungen statt zwei: **Mandat** (eindeutig, etwa "Interim CFO",
+  "CRO"), **unklar** (kann beides sein, etwa "Consultant",
+  "Geschaeftsfuehrer", "Partner") und **Anstellung**.
+- Nur die eindeutigen werden vorgeschlagen. Die unklaren stehen in einer
+  zweiten Liste darunter, mit dem Satz dazu, warum wir es nicht entscheiden
+  koennen: "Geschaeftsfuehrer" ist bei einer fremden Firma oft ein Mandat
+  und bei der eigenen die Selbstaendigkeit selbst.
+- Eine Beraterrolle bei einer Beratung (KPMG, PwC, "… Consulting GmbH")
+  bekommt den Zusatz "oft eine Anstellung". Das reicht nicht fuer ein Nein,
+  aber es hilft beim Aussortieren.
+
+An der echten Liste: 4 eindeutige Mandate, alle richtig. 8 zum Ansehen.
+2 bleiben Karriere.
+
 ## v1.57.0 — Ein Mandat ist weder Anstellung noch Ausbildung
 
 Bis hierher gab es zwei Gattungen: `career_steps` fuer den Werdegang und

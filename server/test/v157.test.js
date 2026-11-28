@@ -86,27 +86,51 @@ after(async () => { server.close(); await db.destroy(); });
 /* --------------------------- Die Erkennung ------------------------------- */
 
 test('Ein Mandat wird an der Rolle erkannt, nicht an der Firma', () => {
-  assert.strictEqual(refs.wirktWieMandat({ rolle: 'Interims CFO', firma: 'Riedel' }).vorschlag, true);
-  assert.strictEqual(refs.wirktWieMandat({ rolle: 'CRO', firma: 'Omnibus GmbH' }).vorschlag, true);
+  assert.strictEqual(refs.wirktWieMandat({ rolle: 'Interims CFO', firma: 'Riedel' }).einstufung, 'mandat');
+  assert.strictEqual(refs.wirktWieMandat({ rolle: 'CRO', firma: 'Omnibus GmbH' }).einstufung, 'mandat');
   // Die Firma heißt "Interim", die Tätigkeit war eine Anstellung.
-  assert.strictEqual(refs.wirktWieMandat({ rolle: 'Buchhalter', firma: 'FATH Interim GmbH' }).vorschlag, false);
+  assert.strictEqual(refs.wirktWieMandat({ rolle: 'Buchhalter', firma: 'FATH Interim GmbH' }).einstufung, 'anstellung');
 });
 
 test('Eine Anstellung bleibt eine Anstellung', () => {
-  assert.strictEqual(refs.wirktWieMandat({ rolle: 'Kunden- und Firmenkundenbetreuer', firma: 'Sparkasse' }).vorschlag, false);
-  assert.strictEqual(refs.wirktWieMandat({ rolle: 'Projektmanager Strategy', firma: 'Deutsche Bahn' }).vorschlag, false);
+  assert.strictEqual(refs.wirktWieMandat({ rolle: 'Kunden- und Firmenkundenbetreuer', firma: 'Sparkasse' }).einstufung, 'anstellung');
+  assert.strictEqual(refs.wirktWieMandat({ rolle: 'Projektmanager Strategy', firma: 'Deutsche Bahn' }).einstufung, 'anstellung');
+});
+
+test('Consultant bei einer Beratung wird nicht als Mandat behauptet', () => {
+  /*
+   * Der Fund aus dem Probelauf gegen eine echte Karriereliste. Die erste
+   * Fassung hatte "Consultant bei KPMG" und "Senior Consultant bei
+   * Weissman & Cie." als Mandate vorgeschlagen — beides Festanstellungen.
+   * Beratungen beschäftigen Consultants fest; das Wort allein sagt nichts.
+   */
+  const kpmg = refs.wirktWieMandat({ rolle: 'Consultant', firma: 'KPMG' });
+  assert.strictEqual(kpmg.einstufung, 'unklar', 'nicht behaupten, aber auch nicht verschweigen');
+  assert.match(kpmg.grund, /Beratung/);
+
+  const weissman = refs.wirktWieMandat({ rolle: 'Senior Consultant', firma: 'Weissman & Cie.' });
+  assert.strictEqual(weissman.einstufung, 'unklar');
+});
+
+test('Geschäftsführer ist unklar, und das ist die ehrliche Antwort', () => {
+  // Bei einer fremden Firma oft ein Interim-Mandat, bei der eigenen die
+  // Selbständigkeit selbst. Das kann niemand von außen entscheiden.
+  const r = refs.wirktWieMandat({ rolle: 'Geschäftsführer', firma: 'Küchen Quelle GmbH' });
+  assert.strictEqual(r.einstufung, 'unklar');
+  assert.match(r.grund, /beides/);
 });
 
 test('Ein Praktikum im Interim Management ist kein Mandat', () => {
   // Hier zieht das Gegenwort: "Praktik" schlägt "interim".
   const r = refs.wirktWieMandat({ rolle: 'Praktikant Interim Management', firma: 'Irgendwo GmbH' });
-  assert.strictEqual(r.vorschlag, false);
+  assert.strictEqual(r.einstufung, 'anstellung');
   assert.match(r.grund, /Anstellung/);
 });
 
-test('Der Vorschlag nennt seinen Grund', () => {
-  const r = refs.wirktWieMandat({ rolle: 'Interims CFO' });
-  assert.match(r.grund, /interim/i, 'wer eine Prüfliste abarbeitet, will wissen warum');
+test('Jede Einstufung nennt ihren Grund', () => {
+  assert.match(refs.wirktWieMandat({ rolle: 'Interims CFO' }).grund, /interim/i,
+    'wer eine Prüfliste abarbeitet, will wissen warum');
+  assert.ok(refs.wirktWieMandat({ rolle: 'Berater', firma: 'Eigene GmbH' }).grund);
 });
 
 test('Zeiträume werden gelesen, was unlesbar ist, bleibt leer', () => {
@@ -120,13 +144,19 @@ test('Zeiträume werden gelesen, was unlesbar ist, bleibt leer', () => {
 
 /* --------------------------- Die Prüfliste ------------------------------- */
 
-test('Die Prüfliste schlägt nur die Mandate vor', async () => {
+test('Die Prüfliste trennt Eindeutiges von Unklarem', async () => {
   const d = await (await get('/api/experts/me/referenzen', { cookie })).json();
-  const titel = d.vorschlaege.map((v) => v.titel);
-  assert.ok(titel.includes('Interims CFO'));
-  assert.ok(titel.includes('CRO'));
-  assert.ok(!titel.includes('Kunden- und Firmenkundenbetreuer'));
-  assert.ok(!titel.includes('Praktikant Interim Management'));
+  const sicher = d.vorschlaege.sicher.map((v) => v.titel);
+  const unklar = d.vorschlaege.unklar.map((v) => v.titel);
+
+  assert.ok(sicher.includes('Interims CFO'));
+  assert.ok(sicher.includes('CRO'));
+  assert.ok(unklar.includes('Consultant'), 'KPMG-Consultant gehört in die zweite Liste');
+  assert.ok(!sicher.includes('Consultant'), 'und ausdrücklich nicht in die erste');
+
+  const alle = [...sicher, ...unklar];
+  assert.ok(!alle.includes('Kunden- und Firmenkundenbetreuer'));
+  assert.ok(!alle.includes('Praktikant Interim Management'));
   assert.strictEqual(d.referenzen.length, 0, 'vorgeschlagen, nicht verschoben');
 });
 
@@ -146,7 +176,8 @@ test('Übernehmen verschiebt nichts, es legt an und markiert', async () => {
 
 test('Was übernommen ist, steht nicht mehr auf der Prüfliste', async () => {
   const d = await (await get('/api/experts/me/referenzen', { cookie })).json();
-  assert.ok(!d.vorschlaege.some((v) => v.career_step_id === steps.riedel));
+  const alle = [...d.vorschlaege.sicher, ...d.vorschlaege.unklar];
+  assert.ok(!alle.some((v) => v.career_step_id === steps.riedel));
   assert.strictEqual(d.referenzen.length, 1);
 });
 
@@ -252,7 +283,8 @@ test('Die Verwaltung kommt an die Akte, der Experte nur an seine', async () => {
 test('Die Expertenakte liefert Referenzen und Prüfliste mit', async () => {
   const d = await (await get(`/api/experts/${expertId}`, { cookie: adminCookie })).json();
   assert.ok(Array.isArray(d.projektreferenzen));
-  assert.ok(Array.isArray(d.referenz_vorschlaege));
+  assert.ok(Array.isArray(d.referenz_vorschlaege.sicher));
+  assert.ok(Array.isArray(d.referenz_vorschlaege.unklar));
   assert.ok(d.projektreferenzen.length >= 2);
 });
 

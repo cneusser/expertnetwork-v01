@@ -45,7 +45,7 @@ export default function ExpertProfil() {
   const [aendere, setAendere] = useState(null);
   // v1.57.0: Projektreferenzen sind die dritte Gattung neben Karriere und
   // Ausbildung. Eigener Abruf, weil sie auch die Prüfliste mitbringen.
-  const [refs, setRefs] = useState({ referenzen: [], vorschlaege: [] });
+  const [refs, setRefs] = useState({ referenzen: [], vorschlaege: { sicher: [], unklar: [] } });
 
   const load = () => api.get('/api/experts/me').then(setData).catch((e) => setError(e.message));
   const ladeRefs = () => api.get('/api/experts/me/referenzen')
@@ -199,13 +199,16 @@ export default function ExpertProfil() {
       */}
       <Abschnitt id="profil-referenzen"
         titel={tr(lang, 'Projektreferenzen (Selbständigkeit)', 'Project references (self-employed)')}
-        dringend={refs.vorschlaege.length > 0}
+        dringend={(refs.vorschlaege.sicher || []).length > 0}
         zusammenfassung={[
           refs.referenzen.length
             ? `${refs.referenzen.length} ${tr(lang, 'Referenzen', 'references')}`
             : tr(lang, 'noch keine', 'none yet'),
-          refs.vorschlaege.length
-            ? `${refs.vorschlaege.length} ${tr(lang, 'Vorschläge', 'suggestions')}`
+          (refs.vorschlaege.sicher || []).length
+            ? `${refs.vorschlaege.sicher.length} ${tr(lang, 'erkannt', 'identified')}`
+            : null,
+          (refs.vorschlaege.unklar || []).length
+            ? `${refs.vorschlaege.unklar.length} ${tr(lang, 'zum Ansehen', 'to review')}`
             : null,
         ].filter(Boolean).join(' · ')}>
       <div className="card">
@@ -218,27 +221,41 @@ export default function ExpertProfil() {
         {/* Die Prüfliste: Was in der Karriereliste nach einem Mandat
             aussieht. Vorgeschlagen, nicht verschoben — eine Automatik, die
             bei dreien von vierzig danebenliegt, kostet mehr als sie spart. */}
-        {refs.vorschlaege.length > 0 && (
+        {/*
+          Zwei Listen, und der Unterschied ist der Punkt. Die erste Fassung
+          hatte nur eine und schlug "Consultant bei KPMG" als Mandat vor.
+          Eine Liste, die behauptet etwas zu wissen und danebenliegt, wird
+          nach dem zweiten Mal nicht mehr gelesen.
+        */}
+        {(refs.vorschlaege.sicher || []).length > 0 && (
           <div className="notice" style={{ marginBottom: 14 }}>
             <strong>{tr(lang,
-              `${refs.vorschlaege.length} Einträge aus deiner Karriereliste sehen nach Mandaten aus.`,
-              `${refs.vorschlaege.length} entries in your career list look like mandates.`)}</strong>
+              `${refs.vorschlaege.sicher.length} Einträge sind eindeutig Mandate.`,
+              `${refs.vorschlaege.sicher.length} entries are clearly mandates.`)}</strong>
             <p style={{ fontSize: 13, margin: '4px 0 8px' }}>
-              {tr(lang, 'Stimmt das, verschieben wir sie hierher. Die Karrierestation bleibt erhalten.',
-                'If that is right, we move them here. The career entry stays.')}
+              {tr(lang, 'Verschieben wir sie hierher? Die Karrierestation bleibt erhalten.',
+                'Shall we move them here? The career entry stays.')}
             </p>
-            {refs.vorschlaege.map((v) => (
-              <p key={v.career_step_id} style={{ fontSize: 13.5, padding: '4px 0' }}>
-                <strong>{v.titel}</strong>
-                {v.auftraggeber ? ` — ${v.auftraggeber}` : ''}
-                {v.von ? ` (${new Date(v.von).getFullYear()}${v.bis ? ` bis ${new Date(v.bis).getFullYear()}` : ''})` : ''}
-                <span className="muted" style={{ fontSize: 12 }}> · {v.grund}</span>{' '}
-                <button type="button" className="tab" style={{ padding: 0, color: 'var(--navy)' }}
-                  onClick={async () => {
-                    await api.post(`/api/experts/me/referenzen/uebernehmen/${v.career_step_id}`);
-                    ladeRefs(); load();
-                  }}>{tr(lang, 'Als Referenz übernehmen', 'Move to references')}</button>
-              </p>
+            {refs.vorschlaege.sicher.map((v) => (
+              <Vorschlag key={v.career_step_id} v={v} lang={lang}
+                nach={() => { ladeRefs(); load(); }} />
+            ))}
+          </div>
+        )}
+
+        {(refs.vorschlaege.unklar || []).length > 0 && (
+          <div className="card" style={{ marginBottom: 14, background: 'rgba(20,37,54,.03)' }}>
+            <strong style={{ fontSize: 14 }}>{tr(lang,
+              `${refs.vorschlaege.unklar.length} Einträge könnten Mandate sein.`,
+              `${refs.vorschlaege.unklar.length} entries might be mandates.`)}</strong>
+            <p className="muted" style={{ fontSize: 13, margin: '4px 0 8px' }}>
+              {tr(lang,
+                'Das können wir nicht entscheiden — "Geschäftsführer" ist bei einer fremden Firma oft ein Mandat und bei der eigenen die Selbständigkeit selbst. Du weißt es.',
+                'We cannot tell — "Managing Director" at someone else\'s company is often a mandate, at your own it is self-employment itself. You know.')}
+            </p>
+            {refs.vorschlaege.unklar.map((v) => (
+              <Vorschlag key={v.career_step_id} v={v} lang={lang}
+                nach={() => { ladeRefs(); load(); }} />
             ))}
           </div>
         )}
@@ -482,5 +499,29 @@ export default function ExpertProfil() {
       </div>
       </Abschnitt>
     </Layout>
+  );
+}
+
+/**
+ * Eine Zeile der Prüfliste.
+ *
+ * Gleich für eindeutige und unklare Einträge — der Unterschied steht im
+ * Rahmen darum, nicht in der Zeile. Wer einen Eintrag übernimmt, tut
+ * dasselbe, egal wie sicher wir uns waren.
+ */
+function Vorschlag({ v, lang, nach }) {
+  const jahr = (d) => (d ? new Date(d).getFullYear() : null);
+  return (
+    <p style={{ fontSize: 13.5, padding: '4px 0' }}>
+      <strong>{v.titel}</strong>
+      {v.auftraggeber ? ` — ${v.auftraggeber}` : ''}
+      {v.von ? ` (${jahr(v.von)}${v.bis ? ` bis ${jahr(v.bis)}` : ''})` : ''}
+      <span className="muted" style={{ fontSize: 12 }}> · {v.grund}</span>{' '}
+      <button type="button" className="tab" style={{ padding: 0, color: 'var(--navy)' }}
+        onClick={async () => {
+          await api.post(`/api/experts/me/referenzen/uebernehmen/${v.career_step_id}`);
+          nach();
+        }}>{tr(lang, 'Als Referenz übernehmen', 'Move to references')}</button>
+    </p>
   );
 }

@@ -14,42 +14,94 @@
  */
 
 /**
- * Wörter, an denen ein Mandat erkennbar ist.
+ * Wörter, die ein Mandat eindeutig machen.
  *
- * Bewusst knapp gehalten und auf die Rolle bezogen, nicht auf die Firma:
- * "Interim" im Firmennamen ("FATH Interim GmbH") sagt nichts über die Art
- * der Tätigkeit. Die Rolle sagt alles.
+ * Auf die Rolle bezogen, nicht auf die Firma: "Interim" im Firmennamen
+ * ("FATH Interim GmbH") sagt nichts über die Art der Tätigkeit.
  */
 const MANDATSWORTE = [
   'interim', 'interims', 'cro', 'chief restructuring',
-  'projektleiter', 'projektleitung', 'programmleit',
-  'berater', 'beraterin', 'consultant', 'advisor',
-  'mandat', 'freiberuf', 'selbstständig', 'selbststaendig', 'selbstaendig',
-];
-
-/** Wörter, die eher für eine Festanstellung sprechen und das Signal dämpfen. */
-const ANSTELLUNGSWORTE = [
-  'angestellt', 'festanstellung', 'ausbildung', 'trainee', 'praktik', 'werkstudent',
+  'mandat', 'freiberuf', 'freelance',
+  'selbstständig', 'selbststaendig', 'selbstaendig',
 ];
 
 /**
- * Wie sehr sieht dieser Eintrag nach einem Mandat aus?
+ * Wörter, die ein Mandat sein KÖNNEN, aber genauso gut eine Anstellung.
  *
- * Gibt eine Begründung zurück, keine Punktzahl. Wer eine Prüfliste
- * durchgeht, will wissen warum — "Score 0,73" beantwortet das nicht.
+ * Der Probelauf gegen eine echte Karriereliste hat mich hier korrigiert:
+ * "Consultant bei KPMG" und "Senior Consultant bei Weissman & Cie." hatte
+ * die erste Fassung als Mandate vorgeschlagen. Beides waren
+ * Festanstellungen — Beratungen beschäftigen Consultants fest, das Wort
+ * allein sagt gar nichts.
+ *
+ * Umgekehrt ist "Geschäftsführer" bei einer fremden Firma oft ein
+ * Interim-Mandat und bei der eigenen die Selbständigkeit selbst.
+ *
+ * Diese Fälle werden nicht vorgeschlagen, sondern zur Durchsicht
+ * angeboten. Der Unterschied ist wichtig: Eine Liste, die behauptet,
+ * etwas zu wissen, und in zwei von sechs Fällen danebenliegt, wird nach
+ * dem zweiten Mal nicht mehr gelesen.
+ */
+const UNKLARE_WORTE = [
+  'consultant', 'berater', 'beraterin', 'advisor',
+  'geschäftsführer', 'geschaeftsfuehrer', 'inhaber',
+  'projektleiter', 'projektleitung', 'programmleit',
+  'coach', 'trainer', 'partner',
+];
+
+/** Wörter, die klar gegen ein Mandat sprechen. */
+const ANSTELLUNGSWORTE = [
+  'angestellt', 'festanstellung', 'ausbildung', 'trainee', 'praktik',
+  'werkstudent', 'volontär', 'volontariat', 'azubi',
+];
+
+/**
+ * Firmenarten, bei denen eine Beraterrolle meistens eine Anstellung ist.
+ *
+ * Wer bei einer Beratung als Consultant arbeitet, ist angestellt — das
+ * ist deren Geschäftsmodell. Das Signal reicht nicht für ein Nein, aber
+ * es reicht, um aus "unklar" kein "wahrscheinlich" zu machen.
+ */
+const BERATUNGSHAEUSER = [
+  'consulting', 'consultants', 'beratung', 'advisory', 'partners',
+  'kpmg', 'pwc', 'deloitte', 'ey', 'ernst & young', 'mckinsey',
+  'bcg', 'bain', 'roland berger', 'accenture', 'capgemini',
+];
+
+/**
+ * Wie sieht dieser Eintrag aus: Mandat, unklar oder Anstellung?
+ *
+ * Drei Antworten statt zwei, und jede mit Begründung. Wer eine Prüfliste
+ * durchgeht, will wissen warum — "Score 0,73" beantwortet das nicht, und
+ * ein bloßes Ja auch nicht.
  */
 function wirktWieMandat(step) {
-  const text = `${step.rolle || ''} ${step.firma || ''}`.toLowerCase();
   const rolle = String(step.rolle || '').toLowerCase();
+  const firma = String(step.firma || '').toLowerCase();
 
-  const treffer = MANDATSWORTE.filter((w) => rolle.includes(w));
-  const dagegen = ANSTELLUNGSWORTE.filter((w) => text.includes(w));
-
-  if (!treffer.length) return { vorschlag: false, grund: null };
+  const dagegen = ANSTELLUNGSWORTE.filter((w) => `${rolle} ${firma}`.includes(w));
   if (dagegen.length) {
-    return { vorschlag: false, grund: `klingt nach Anstellung ("${dagegen[0]}")` };
+    return { einstufung: 'anstellung', vorschlag: false, grund: `klingt nach Anstellung ("${dagegen[0]}")` };
   }
-  return { vorschlag: true, grund: `Rolle enthält "${treffer[0]}"` };
+
+  const sicher = MANDATSWORTE.filter((w) => rolle.includes(w));
+  if (sicher.length) {
+    return { einstufung: 'mandat', vorschlag: true, grund: `Rolle enthält "${sicher[0]}"` };
+  }
+
+  const unklar = UNKLARE_WORTE.filter((w) => rolle.includes(w));
+  if (unklar.length) {
+    const beratung = BERATUNGSHAEUSER.find((w) => firma.includes(w));
+    return {
+      einstufung: 'unklar',
+      vorschlag: false,
+      grund: beratung
+        ? `"${unklar[0]}" bei einer Beratung — oft eine Anstellung`
+        : `"${unklar[0]}" kann beides sein`,
+    };
+  }
+
+  return { einstufung: 'anstellung', vorschlag: false, grund: null };
 }
 
 /**
@@ -83,18 +135,24 @@ async function vorschlaege(db, expertId) {
     .whereNull('als_referenz_uebernommen_am')
     .orderBy('id');
 
-  return steps
-    .map((s) => ({ step: s, ...wirktWieMandat(s) }))
-    .filter((v) => v.vorschlag)
-    .map((v) => ({
-      career_step_id: v.step.id,
-      grund: v.grund,
-      titel: v.step.rolle,
-      rolle: v.step.rolle,
-      auftraggeber: v.step.firma || null,
-      ergebnis: v.step.ergebnis || null,
-      ...zeitraumLesen(v.step.zeitraum),
-    }));
+  const aufbereitet = (v) => ({
+    career_step_id: v.step.id,
+    grund: v.grund,
+    einstufung: v.einstufung,
+    titel: v.step.rolle,
+    rolle: v.step.rolle,
+    auftraggeber: v.step.firma || null,
+    ergebnis: v.step.ergebnis || null,
+    ...zeitraumLesen(v.step.zeitraum),
+  });
+
+  const bewertet = steps.map((s) => ({ step: s, ...wirktWieMandat(s) }));
+  return {
+    // Eindeutig: "Interim CFO", "CRO". Die kann man durchwinken.
+    sicher: bewertet.filter((v) => v.einstufung === 'mandat').map(aufbereitet),
+    // Könnte beides sein. Angeboten, nicht behauptet.
+    unklar: bewertet.filter((v) => v.einstufung === 'unklar').map(aufbereitet),
+  };
 }
 
 /**
@@ -185,6 +243,7 @@ function jahreInBranche(referenzen, branche) {
 }
 
 module.exports = {
-  MANDATSWORTE, wirktWieMandat, zeitraumLesen, vorschlaege, uebernehmen,
+  MANDATSWORTE, UNKLARE_WORTE, BERATUNGSHAEUSER,
+  wirktWieMandat, zeitraumLesen, vorschlaege, uebernehmen,
   liste, fuerKunden, jahresSpanne, jahreInBranche,
 };
