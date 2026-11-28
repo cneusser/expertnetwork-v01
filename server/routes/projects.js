@@ -59,7 +59,31 @@ async function expertMatchInput(expertId) {
     availability: latestAvail,
     experte: takt, // v1.53.0: sein Rhythmus entscheidet mit, ob die Angabe gilt
   });
-  return { expertSkillIds: skills, latestAvail, latestRate, freshnessScore: f.score, nichtBestaetigt: f.nichtBestaetigt };
+  /*
+   * v1.59.0 — Der Profiltext fürs Matching.
+   *
+   * Die Pflichtprüfung läuft gegen Text, nicht gegen Skill-IDs: "Zulassung
+   * als Wirtschaftsprüfer" legt niemand als Skill an. Was zusammenkommt:
+   * Berufsbezeichnung, Kurzprofil, die Namen der Skills und die Titel der
+   * Projektreferenzen. Das ist alles, was über jemanden in Worten bekannt ist.
+   */
+  const [e, skillNamen, referenzen] = await Promise.all([
+    db('experts').where({ id: expertId }).first(),
+    db('expert_skills').join('skills', 'skills.id', 'expert_skills.skill_id')
+      .where('expert_id', expertId).pluck('skills.name'),
+    db('projektreferenzen').where({ expert_id: expertId })
+      .select('titel', 'rolle', 'branche', 'ergebnis'),
+  ]);
+  const profilText = [
+    e?.berufsbezeichnung, e?.kurzprofil,
+    skillNamen.join(' '),
+    referenzen.map((r) => [r.titel, r.rolle, r.branche, r.ergebnis].filter(Boolean).join(' ')).join(' '),
+  ].filter(Boolean).join(' ').toLowerCase();
+
+  return {
+    expertSkillIds: skills, latestAvail, latestRate,
+    freshnessScore: f.score, nichtBestaetigt: f.nichtBestaetigt, profilText,
+  };
 }
 
 /* ---------------- Experte ---------------- */
@@ -381,11 +405,30 @@ router.get('/:id(\\d+)', requireRole('admin'), async (req, res) => {
     const match = computeMatch({ project, projectSkillIds, ...(await expertMatchInput(e.id)) });
     matches.push({ expert: { id: e.id, vorname: e.vorname, nachname: e.nachname, berufsbezeichnung: e.berufsbezeichnung }, ...match });
   }
-  matches.sort((a, b) => b.score - a.score);
+  /*
+   * v1.59.0 — Ausgeschlossene nach unten, nicht hinaus.
+   *
+   * Wer eine Pflichtanforderung nicht erfüllt, steht nicht oben in der
+   * Liste. Er verschwindet aber auch nicht: Mit dem Grund daneben kann man
+   * sehen, dass "Zulassung als Wirtschaftsprüfer" drei gute Leute
+   * aussortiert — und die Anforderung notfalls streichen.
+   */
+  matches.sort((a, b) => {
+    if (a.ausgeschlossen !== b.ausgeschlossen) return a.ausgeschlossen ? 1 : -1;
+    return b.score - a.score;
+  });
 
   const releases = await db('project_releases').where({ project_id: project.id });
   const vendor = project.vendor_id ? await db('users').where({ id: project.vendor_id }).select('id', 'email').first() : null;
-  res.json({ project, skills, applications, matches, releases, vendor });
+  res.json({
+    project, skills, applications, matches, releases, vendor,
+    // Damit die Oberfläche die Anforderungen zeigen kann, ohne sie selbst
+    // aus dem JSON zu puhlen.
+    anforderungen: {
+      must: require('../utils/matching').alsListe(project.must_json),
+      nice: require('../utils/matching').alsListe(project.nice_json),
+    },
+  });
 });
 
 router.put('/:id(\\d+)', requireRole('admin'), async (req, res) => {

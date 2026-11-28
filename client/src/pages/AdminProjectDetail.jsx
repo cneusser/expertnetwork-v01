@@ -26,7 +26,11 @@ export default function AdminProjectDetail() {
 
   if (error) return <Layout><div className="msg msg-error">{error}</div></Layout>;
   if (!data) return <Layout><p className="sub">Laden…</p></Layout>;
-  const { project, skills, applications, matches, releases = [], vendor } = data;
+  const {
+    project, skills, applications, matches, releases = [], vendor,
+    // v1.59.0: Pflicht und Kür kommen fertig aus der Antwort.
+    anforderungen = { must: [], nice: [] },
+  } = data;
 
   return (
     <Layout>
@@ -53,6 +57,33 @@ export default function AdminProjectDetail() {
       )}
       {project.beschreibung && <div className="card" style={{ marginBottom: 14 }}><p>{project.beschreibung}</p></div>}
       <p style={{ marginBottom: 20 }}>{skills.map((s) => <span className="tag" key={s.id}>{s.name}</span>)}</p>
+
+      {/* v1.59.0: Pflicht und Kür getrennt. Die Trennung ist der Grund,
+          warum das Matching unterscheiden kann statt nur zu zählen. */}
+      {(anforderungen.must.length > 0 || anforderungen.nice.length > 0) && (
+        <div className="card" style={{ marginBottom: 18 }}>
+          {anforderungen.must.length > 0 && (
+            <>
+              <h3 style={{ marginTop: 0, fontSize: 15 }}>Pflicht ({anforderungen.must.length})</h3>
+              <ul style={{ margin: '4px 0 12px', paddingLeft: 20, fontSize: 13.5 }}>
+                {anforderungen.must.map((a) => <li key={a}>{a}</li>)}
+              </ul>
+              <p className="muted" style={{ fontSize: 12.5, marginTop: -6 }}>
+                Wer eine davon nicht belegt, wird nicht abgewertet, sondern ausgeschlossen.
+                Ausgeschlossene stehen unten in den Vorschlägen, mit Grund.
+              </p>
+            </>
+          )}
+          {anforderungen.nice.length > 0 && (
+            <>
+              <h3 style={{ fontSize: 15, marginBottom: 4 }}>Kür ({anforderungen.nice.length})</h3>
+              <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13.5 }}>
+                {anforderungen.nice.map((a) => <li key={a}>{a}</li>)}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
 
       {/* v1.56.0: Hidden-Links braucht man selten, aber dann sofort. Zu
           als Vorgabe, mit der Zahl der offenen Links in der Kopfzeile —
@@ -106,14 +137,28 @@ export default function AdminProjectDetail() {
           <thead><tr><th>Experte</th><th>Match</th><th>Aufschlüsselung</th><th>Begründung</th><th></th></tr></thead>
           <tbody>
             {matches.map((m) => (
-              <tr key={m.expert.id}>
+              <tr key={m.expert.id} style={m.ausgeschlossen ? { opacity: 0.55 } : undefined}>
                 <td><Link to={`/admin/experten/${m.expert.id}`}><strong>{m.expert.vorname} {m.expert.nachname}</strong></Link><br />
                   <span className="muted">{m.expert.berufsbezeichnung?.split('—')[0]}</span></td>
-                <td><strong style={{ fontSize: 18, color: m.score >= 70 ? 'var(--success)' : m.score >= 40 ? '#d99b1f' : 'var(--danger)' }}>{m.score} %</strong></td>
+                <td>
+                  {/* v1.59.0: Ein Ausgeschlossener hat keinen Prozentwert,
+                      er hat einen Grund. "0 %" hinzuschreiben wäre eine
+                      Bewertung, und bewertet wurde hier gar nicht. */}
+                  {m.ausgeschlossen ? (
+                    <span className="status status-inaktiv">Pflicht fehlt</span>
+                  ) : (
+                    <strong style={{ fontSize: 18, color: m.score >= 70 ? 'var(--success)' : m.score >= 40 ? '#d99b1f' : 'var(--danger)' }}>{m.score} %</strong>
+                  )}
+                </td>
                 <td style={{ fontSize: 12.5 }}>
                   Skills {m.breakdown.skills} · Verfügbarkeit {m.breakdown.verfuegbarkeit} · Satz {m.breakdown.satz} · Frische {m.breakdown.frische}
                 </td>
                 <td style={{ fontSize: 12.5, maxWidth: 320 }}>
+                  {m.ausgeschlossen && m.fehlende_pflicht?.length > 0 && (
+                    <div style={{ color: 'var(--danger)', fontWeight: 600, marginBottom: 4 }}>
+                      Nicht belegt: {m.fehlende_pflicht.join(', ')}
+                    </div>
+                  )}
                   {m.begruendung}
                   {ki[m.expert.id] ? (
                     <div style={{ marginTop: 6, padding: 8, background: '#eaf0f6', borderRadius: 6 }}>🤖 {ki[m.expert.id]}</div>

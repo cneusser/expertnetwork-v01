@@ -44,7 +44,18 @@ async function sendProjectMatchAlerts(project) {
       availability: latestAvail,
       experte: e, // v1.53.0: der gewählte Rhythmus
     });
+    // v1.59.0: Der Profiltext, damit die Pflichtprüfung greift. Ohne ihn
+    // würde der Suchagent Treffer melden, die an einer Pflichtanforderung
+    // scheitern — und das wäre eine Mail zu viel.
+    const refs = await db('projektreferenzen').where({ expert_id: e.id })
+      .select('titel', 'rolle', 'branche').catch(() => []);
+    const profilText = [
+      e.berufsbezeichnung, e.kurzprofil,
+      refs.map((r) => [r.titel, r.rolle, r.branche].filter(Boolean).join(' ')).join(' '),
+    ].filter(Boolean).join(' ').toLowerCase();
+
     const m = computeMatch({
+      profilText,
       project, projectSkillIds, expertSkillIds: skills,
       latestAvail, latestRate, freshnessScore: f.score, nichtBestaetigt: f.nichtBestaetigt,
     });

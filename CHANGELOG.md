@@ -2,6 +2,38 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.59.0 — Eine Pflichtanforderung kostet keine Punkte, sie schliesst aus
+
+Bis hierher zaehlte das Matching: Wer sieben von zehn Anforderungen
+erfuellte, bekam 70 Prozent, egal welche drei fehlten. Das ist die falsche
+Rechnung. Ein Projekt, das "Zulassung als Wirtschaftspruefer" verlangt, hat
+keinen 70-Prozent-Treffer in jemandem, der sie nicht hat.
+
+Vierte Etappe aus dem Klaiton-Vergleich. Die Felder gab es schon: Der
+Anfrageleser trennt Must und Nice seit v1.42.0, benutzt hat sie nur die
+Vorlage. Eine Migration war nicht noetig.
+
+- Fehlt eine Pflichtanforderung, ist der Treffer ausgeschlossen, nicht
+  abgewertet. Mit Nennung der Anforderung.
+- Ausgeschlossene verschwinden nicht, sie stehen unten mit dem Grund.
+  Wer sieht, dass eine Anforderung drei gute Leute aussortiert, kann sie
+  streichen.
+- In der Liste steht bei ihnen "Pflicht fehlt" statt "0 %". Eine Null waere
+  eine Bewertung, und bewertet wurde gar nicht.
+- Die Kuer zaehlt weiter in Punkten, hoechstens zehn. Sie ist der
+  Unterschied zwischen "geht" und "passt gut".
+- Geprueft wird gegen den Profiltext, nicht gegen Skill-IDs: "Zulassung als
+  Wirtschaftspruefer" legt niemand als Skill an. Zusammengesetzt aus
+  Berufsbezeichnung, Kurzprofil, Skillnamen und Projektreferenzen.
+- Ohne Profiltext wird nichts behauptet: kein Ausschluss, keine Kuer-Punkte.
+
+Zwei Funde beim Probieren, beide im Code behoben: Der Bindestrich muss
+trennen, sonst findet "Carve-out-Erfahrung" nie das "Carve-out" im Profil.
+Und die Wortlaenge musste von vier auf drei, sonst fallen SAP, ERP, M&A,
+CRO und IFRS durch — also genau die Begriffe, die am meisten aussagen. Der
+Preis dafuer ist eine Liste kurzer Funktionswoerter, die ausdruecklich
+nicht zaehlen; ohne sie wuerde "als" jede Anforderung belegen.
+
 ## v1.58.0 — Was geprueft ist, zaehlt anders als was behauptet ist
 
 Dritte Etappe aus dem Klaiton-Vergleich, und die, die am schwersten
