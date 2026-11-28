@@ -223,9 +223,20 @@ router.post('/rundmail/vorschau', async (req, res) => {
   const empfaenger = await plan.empfaenger(db, req.user.tenantId, segment);
   const beispiel = empfaenger[0] || { vorname: 'Vorname', nachname: 'Nachname' };
 
+  /*
+   * v1.61.1 — Die Vorschau zeigt auch die Fußzeile und den Pflegeknopf.
+   *
+   * Vorher wurde ohne Links gerendert, also fehlten in der Vorschau
+   * genau die Teile, die beim Empfänger stehen: der große Knopf, die
+   * Abmeldung, der Weg zu phalanx.de. Eine Vorschau, die etwas anderes
+   * zeigt als die Mail, ist schlimmer als keine.
+   */
+  const { links } = require('../utils/mailrechte');
+  const mailLinks = beispiel.id ? await links(db, beispiel) : null;
+
   const gerendert = render(
     { subject: betreff || '(kein Betreff)', body_text: body },
-    { vorname: beispiel.vorname, nachname: beispiel.nachname },
+    { vorname: beispiel.vorname, nachname: beispiel.nachname, mailLinks },
   );
 
   res.json({

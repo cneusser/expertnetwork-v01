@@ -37,6 +37,10 @@ Textfassung steht derselbe Weg als Zeile.
 **Betreff.** "wo ich eure Hilfe brauche" ist jetzt "wo wir eure Hilfe
 brauchen". Phalanx sind mehr als einer.
 
+Die Vorschau in der Verwaltung rendert jetzt mit den Links eines echten
+Empfaengers, zeigt also Pflegeknopf und Fusszeile so, wie sie ankommen.
+Vorher fehlten dort genau die Teile, die man vor der Freigabe sehen will.
+
 Fuenf neue Tests in `test/v161.test.js`, 544 Tests gruen.
 
 ## v1.61.0 — Mails sehen aus wie Phalanx, und man kann sie abbestellen
