@@ -9,7 +9,7 @@ function parseFrom() {
   return m ? { name: m[1].trim(), email: m[2].trim() } : { name: 'Phalanx Expert Network', email: raw.trim() };
 }
 
-async function send({ to, subject, html, text, attachments }) {
+async function send({ to, subject, html, text, attachments, headers }) {
   if (!process.env.MAIL_FROM) {
     throw new Error(
       'MAIL_FROM ist nicht gesetzt. Format: "Phalanx Expert Network <adresse@verifizierte-domain>" — die Adresse muss in Brevo als Absender verifiziert sein.'
@@ -29,6 +29,15 @@ async function send({ to, subject, html, text, attachments }) {
       subject,
       htmlContent: html,
       textContent: text,
+      /*
+       * v1.61.0: Eigene Kopfzeilen durchreichen, vor allem
+       * List-Unsubscribe. Gmail und Outlook zeigen daraufhin ihren
+       * eigenen Abmeldeknopf neben dem Absender. Ohne die Durchreichung
+       * stünde der Knopf in der Mail, aber nicht der im Postfach, und
+       * genau der entscheidet darüber, ob jemand abmeldet oder auf
+       * "Spam" drückt.
+       */
+      ...(headers && Object.keys(headers).length ? { headers } : {}),
       // v1.23.0: Anhänge (Belege) als Base64, wie von der Brevo-API erwartet
       ...(attachments?.length
         ? { attachment: attachments.map((a) => ({ name: a.filename, content: Buffer.from(a.content).toString('base64') })) }

@@ -6,20 +6,21 @@ const APP_URL = () =>
   process.env.APP_URL ||
   (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173');
 
-const layout = (inner) => `
-  <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1a2332;">
-    <div style="padding:24px 0;border-bottom:2px solid #0f2a4a;">
-      <span style="font-size:18px;font-weight:700;color:#0f2a4a;">Phalanx</span>
-      <span style="font-size:18px;font-weight:300;color:#5a6472;"> Expert Network</span>
-    </div>
-    <div style="padding:24px 0;line-height:1.6;">${inner}</div>
-    <div style="padding:16px 0;border-top:1px solid #e3e6ea;font-size:12px;color:#8a93a0;">
-      Phalanx GmbH · Diese E-Mail wurde automatisch versendet.
-    </div>
-  </div>`;
+/*
+ * v1.61.0 — Layout und Knopf kommen aus utils/mailLayout.
+ *
+ * Hier stand bis dahin eine eigene Fassung mit Arial auf dem alten Blau
+ * #0f2a4a. Das Design-System aus v1.34.0 war in der Oberfläche längst da,
+ * in den Mails nie angekommen — jede Mail sah aus wie von einem anderen
+ * Absender. Zwei Layouts an zwei Stellen zu pflegen hätte genau dazu
+ * wieder geführt.
+ */
+const { layout: basisLayout, button } = require('../../utils/mailLayout');
 
-const button = (href, label) =>
-  `<a href="${href}" style="display:inline-block;background:#0f2a4a;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;">${label}</a>`;
+const layout = (inner) => basisLayout(inner, {
+  fusszeile: 'Phalanx GmbH &middot; Helene-Lange-Stra&szlig;e 28 &middot; 91056 Erlangen<br />'
+    + 'Diese E-Mail wurde automatisch versendet.',
+});
 
 function verificationMail(token) {
   const url = `${APP_URL()}/verify?token=${encodeURIComponent(token)}`;

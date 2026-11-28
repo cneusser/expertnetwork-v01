@@ -292,6 +292,147 @@ router.post('/bewertung/:token', async (req, res) => {
  * Es geht keine automatische Mail an den Absender raus, nur eine interne
  * Benachrichtigung an das Büro. Sie-Form, weil das die Kundenseite ist.
  */
+/* ======== v1.61.0 Abmelden, Profil pflegen, austragen (ohne Login) ======= */
+
+const mailrechte = require('../utils/mailrechte');
+
+/** Wer gehört zu diesem Schlüssel? */
+async function perSchluessel(k) {
+  if (!k || String(k).length < 20) return null;
+  return db('experts').where({ mail_schluessel: String(k) }).first();
+}
+
+/** Was die Seite anzeigt: Name, aktueller Stand. */
+router.get('/abmelden/:k', async (req, res) => {
+  const e = await perSchluessel(req.params.k);
+  if (!e) return res.status(404).json({ error: 'Diesen Link kennen wir nicht.' });
+  res.json({
+    vorname: e.vorname,
+    rundmails: !e.rundmail_abgemeldet_am,
+    alle_mails: !e.alle_mails_abgemeldet_am,
+    loeschung_angefragt: Boolean(e.loeschung_angefragt_am),
+  });
+});
+
+/**
+ * Abmelden, in drei Stufen.
+ *
+ * Die Unterscheidung ist der ganze Punkt. Gregor wollte im November
+ * weniger Mails und drohte mit Abmeldung, weil es nur alles oder nichts
+ * gab. Wer heute "abmelden" klickt, meint meistens die erste Stufe.
+ */
+router.post('/abmelden/:k', async (req, res) => {
+  const e = await perSchluessel(req.params.k);
+  if (!e) return res.status(404).json({ error: 'Diesen Link kennen wir nicht.' });
+
+  const was = String(req.body?.was || 'rundmail');
+  const jetzt = new Date();
+
+  if (was === 'rundmail') {
+    await db('experts').where({ id: e.id }).update({ rundmail_abgemeldet_am: jetzt });
+    await db('audit_log').insert({
+      tenant_id: e.tenant_id, action: 'mail.rundmail_abgemeldet',
+      resource: 'experts', resource_id: e.id,
+    }).catch(() => {});
+    return res.json({
+      ok: true,
+      message: 'Erledigt. Du bekommst keine Rundmails mehr. '
+        + 'Projektanfragen und die Verfügbarkeitsfrage laufen weiter.',
+    });
+  }
+
+  if (was === 'alle') {
+    await db('experts').where({ id: e.id })
+      .update({ alle_mails_abgemeldet_am: jetzt, rundmail_abgemeldet_am: jetzt });
+    await db('audit_log').insert({
+      tenant_id: e.tenant_id, action: 'mail.alle_abgemeldet',
+      resource: 'experts', resource_id: e.id,
+    }).catch(() => {});
+    return res.json({
+      ok: true,
+      message: 'Erledigt. Von uns kommt keine Mail mehr. '
+        + 'Dein Profil bleibt bestehen, falls du es dir anders überlegst.',
+    });
+  }
+
+  if (was === 'wieder_an') {
+    await db('experts').where({ id: e.id })
+      .update({ rundmail_abgemeldet_am: null, alle_mails_abgemeldet_am: null });
+    return res.json({ ok: true, message: 'Willkommen zurück. Du bekommst wieder alles.' });
+  }
+
+  /*
+   * Die Löschung wird angefragt, nicht vollzogen.
+   *
+   * Ein Klick aus einer Mail heraus darf kein Profil vernichten, an dem
+   * jemand zwanzig Jahre gebaut hat. Zumal Mailprogramme Links beim
+   * Scannen vorab aufrufen: Was auf einen reinen Klick hin löscht, löscht
+   * irgendwann ohne Klick.
+   *
+   * Also: anfragen, Mails sofort abstellen, und Christian meldet sich.
+   * Innerhalb der Frist aus Art. 12 DSGVO, aber von einem Menschen.
+   */
+  if (was === 'loeschen') {
+    await db('experts').where({ id: e.id }).update({
+      loeschung_angefragt_am: jetzt,
+      alle_mails_abgemeldet_am: jetzt,
+      rundmail_abgemeldet_am: jetzt,
+    });
+    await db('audit_log').insert({
+      tenant_id: e.tenant_id, action: 'dsgvo.loeschung_angefragt',
+      resource: 'experts', resource_id: e.id,
+    }).catch(() => {});
+    return res.json({
+      ok: true,
+      message: 'Deine Anfrage ist da. Wir löschen dein Profil und melden uns, '
+        + 'sobald es erledigt ist. Ab sofort bekommst du keine Mails mehr von uns.',
+    });
+  }
+
+  return res.status(400).json({ error: 'Unbekannte Auswahl.' });
+});
+
+/**
+ * Der Ein-Klick-Weg für Gmail und Outlook.
+ *
+ * Die zeigen neben dem Absender einen eigenen Abmeldeknopf, wenn die Mail
+ * den List-Unsubscribe-Kopf trägt, und schicken dann ein POST hierher.
+ * Ohne diese Route liefe ihr Knopf ins Leere, und das wäre schlimmer als
+ * gar keiner.
+ */
+router.post('/abmelden/:k/sofort', async (req, res) => {
+  const e = await perSchluessel(req.params.k);
+  if (!e) return res.status(404).send('unbekannt');
+  await db('experts').where({ id: e.id }).update({ rundmail_abgemeldet_am: new Date() });
+  res.status(200).send('ok');
+});
+
+/**
+ * Profil pflegen, ohne sich anzumelden.
+ *
+ * Der häufigste Grund, eine Mail von uns zu öffnen, und bisher der
+ * umständlichste Weg: anmelden, Passwort suchen, zurücksetzen. Der
+ * Schlüssel aus der Mail reicht; mehr als das eigene Profil erreicht man
+ * damit nicht.
+ */
+router.get('/mein-profil/:k', async (req, res) => {
+  const e = await perSchluessel(req.params.k);
+  if (!e) return res.status(404).json({ error: 'Diesen Link kennen wir nicht.' });
+  if (e.alle_mails_abgemeldet_am || e.loeschung_angefragt_am) {
+    // Wer gehen wollte, soll nicht über einen alten Link wieder im
+    // Formular stehen, als wäre nichts gewesen.
+    return res.status(410).json({ error: 'Dieser Zugang ist nicht mehr aktiv. Melde dich bei uns, wenn das ein Versehen war.' });
+  }
+
+  const { signPurposeToken } = require('../utils/tokens');
+  res.json({
+    vorname: e.vorname,
+    nachname: e.nachname,
+    // Für die Verfügbarkeit gibt es die Strecke schon seit Sprint 2.
+    verfuegbarkeit_token: signPurposeToken(e.id, 'confirm-availability', '30d'),
+  });
+});
+
 /* ============ v1.58.0 Referenz bestätigen (ohne Anmeldung) ============== */
 
 const bestaetigung = require('../utils/referenzbestaetigung');

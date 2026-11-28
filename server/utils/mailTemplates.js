@@ -451,32 +451,103 @@ function fill(str, vars) {
 }
 
 /** Rendert Vorlage → { subject, html, text } im Phalanx-Mail-Layout. */
+/**
+ * v1.61.0 — Zwischenüberschriften, die im Textteil verschwinden.
+ *
+ * Eine Rundmail mit sechs Themen braucht Überschriften, sonst ist sie eine
+ * Wand. Im HTML sollen sie gesetzt sein, im Textteil darf aber keine
+ * Auszeichnung stehen bleiben: Wer die Mail als reinen Text bekommt, soll
+ * keine Doppelkreuze lesen.
+ *
+ * Die Konvention ist "## " am Anfang einer Zeile. Vorhersehbar, leicht zu
+ * tippen, und in der Vorschau sieht man sofort, was passiert.
+ */
+const NUL = '\u0000';
+const UEBERSCHRIFT = /^##\s+(.+)$/;
+
+/** Die Auszeichnung aus dem Text nehmen, für den Nur-Text-Teil. */
+function ohneAuszeichnung(text) {
+  return String(text || '').split('\n')
+    .map((z) => z.replace(UEBERSCHRIFT, '$1'))
+    .join('\n');
+}
+
+/**
+ * Aus Absätzen HTML machen.
+ *
+ * Ein Absatz kann mehrere Zeilen haben, und eine davon kann eine
+ * Überschrift sein. Dann wird der Absatz aufgeteilt, statt die Überschrift
+ * mitten in einen Fließtext zu setzen.
+ */
+function alsHtml(text, button) {
+  const { ueberschrift } = require('./mailLayout');
+  return String(text).split(/\n{2,}/).map((abs) => {
+    const teile = [];
+    let sammler = [];
+    /*
+     * Einzelne Zeilenumbrüche werden zu Leerzeichen, nicht zu <br />.
+     *
+     * Das war der Fehler, der die hässlichen Zeilen gemacht hat: Der Text
+     * wird in einer Datei auf 76 Zeichen umbrochen, und jeder dieser
+     * Umbrüche wurde in der Mail zu einem harten Zeilenumbruch. Auf einem
+     * Telefon mit halber Breite steht dann die Hälfte jeder Zeile allein,
+     * und manchmal nur ein Wort.
+     *
+     * Ausnahme sind Blöcke aus kurzen Zeilen: Signatur, Anschrift,
+     * Aufzählung. Dort ist der Umbruch gewollt, und eine Adresse in einer
+     * Zeile wäre falsch. Die Grenze liegt bei 45 Zeichen, was Adressen und
+     * Namen zuverlässig trifft und Fließtext zuverlässig nicht.
+     */
+    const absatzSchliessen = () => {
+      if (!sammler.length) return;
+      const kurz = sammler.filter((z) => z.trim()).every((z) => z.trim().length <= 45);
+      const inhalt = kurz && sammler.length > 1
+        ? sammler.join('<br />')
+        : sammler.join(' ').replace(/\s{2,}/g, ' ').trim();
+      teile.push(`<p style="margin:0 0 15px;">${inhalt}</p>`);
+      sammler = [];
+    };
+    for (const z of abs.split('\n')) {
+      const m = z.match(UEBERSCHRIFT);
+      if (m) { absatzSchliessen(); teile.push(ueberschrift(m[1])); } else { sammler.push(z); }
+    }
+    absatzSchliessen();
+    return teile.join('\n');
+  }).join('\n')
+    // Der Platzhalter benutzt Nullbytes: Die kann niemand aus Versehen in
+    // einen Mailtext tippen, ein Wort wie LINK schon.
+    .replace(new RegExp(`<p style="margin:0 0 14px;">${NUL}LINK${NUL}</p>`, 'g'), button)
+    .replace(new RegExp(`${NUL}LINK${NUL}`, 'g'), button);
+}
+
 function render(tpl, vars) {
+  const { layout, button: knopf } = require('./mailLayout');
+  // v1.61.0: Profil pflegen, phalanx.de, abmelden, austragen. Kommt von
+  // der aufrufenden Stelle, weil nur sie weiß, an wen die Mail geht.
+  const { mailLinks = null } = vars;
   const subject = fill(tpl.subject, vars);
-  const text = fill(tpl.body_text, vars);
-  const button = vars.link
-    ? `<a href="${vars.link}" style="display:inline-block;background:#0f2a4a;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;">${vars.link_label || 'Zum Phalanx Expert Network'}</a>`
-    : '';
-  const htmlBody = fill(tpl.body_text, { ...vars, link: ' LINK ' })
-    .split(/\n{2,}/)
-    .map((abs) => `<p>${abs.replace(/\n/g, '<br />')}</p>`)
-    .join('\n')
-    .replace(/<p> LINK <\/p>/g, `<p>${button}</p>`)
-    .replace(/ LINK /g, button);
-  const html = `
-  <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1a2332;">
-    <div style="padding:24px 0;border-bottom:2px solid #0f2a4a;">
-      <span style="font-size:18px;font-weight:700;color:#0f2a4a;">Phalanx</span>
-      <span style="font-size:18px;font-weight:300;color:#5a6472;"> Expert Network</span>
-    </div>
-    <div style="padding:24px 0;line-height:1.6;">${htmlBody}</div>
-    <div style="padding:16px 0;border-top:1px solid #e3e6ea;font-size:12px;color:#8a93a0;">
-      Phalanx GmbH · Helene-Lange-Str. 28 · 91056 Erlangen
-    </div>
-  </div>`;
+  const text = ohneAuszeichnung(fill(tpl.body_text, vars));
+
+  const button = vars.link ? knopf(vars.link, vars.link_label || 'Zum Phalanx Expert Network') : '';
+  const htmlBody = alsHtml(fill(tpl.body_text, { ...vars, link: `${NUL}LINK${NUL}` }), button);
+
+  /*
+   * Die Vorschauzeile: der erste Satz, der keine Anrede und keine
+   * Überschrift ist. Ohne sie zeigt Gmail "Hallo Christian," neben dem
+   * Betreff, und das ist eine verschenkte Zeile in jeder Liste.
+   */
+  const vorschauText = text.split(/\n+/).map((z) => z.trim())
+    .find((z) => z.length > 30 && !/^hallo\b/i.test(z)) || null;
+
+  const { fusszeile } = require('./mailrechte');
+  const html = layout(htmlBody, {
+    vorschauText,
+    fusszeile: mailLinks ? fusszeile(mailLinks) : null,
+  });
+
   // Link nur anhängen, wenn er nicht ohnehin per {{link}} im Text steht (sonst doppelt).
   const textOut = tpl.body_text.includes('{{link}}') || !vars.link ? text : `${text}\n\n${vars.link}`;
   return { subject, html, text: textOut };
 }
 
-module.exports = { DEFAULTS, EDITABLE_KEYS, getTemplate, render };
+module.exports = { DEFAULTS, EDITABLE_KEYS, getTemplate, render, ohneAuszeichnung, UEBERSCHRIFT };

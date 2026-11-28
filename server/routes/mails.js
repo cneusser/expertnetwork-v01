@@ -126,7 +126,10 @@ async function rundmailEmpfaenger(tenantId, statusFilter) {
   if (statusFilter && statusFilter !== 'alle') q = q.where({ status: statusFilter });
   const experten = await q;
   const out = [];
+  const { darfMail } = require('../utils/mailrechte');
   for (const e of experten) {
+    // v1.61.0: Abmeldung zählt genauso wie die fehlende Einwilligung.
+    if (!darfMail(e, 'rundmail')) continue;
     const consent = await db('consents')
       .where({ user_id: e.user_id, zweck: 'talentpool' })
       .whereNull('revoked_at').where('expires_at', '>', db.fn.now()).first();
@@ -150,10 +153,16 @@ router.post('/rundmail', async (req, res) => {
 
   let gesendet = 0;
   const fehler = [];
+  const { links, unsubscribeKopf } = require('../utils/mailrechte');
   for (const e of empfaenger) {
-    const msg = render({ subject, body_text: body }, { vorname: e.vorname, nachname: e.nachname });
+    const mailLinks = await links(db, e);
+    const msg = render({ subject, body_text: body },
+      { vorname: e.vorname, nachname: e.nachname, mailLinks });
     try {
-      await getMailProvider().send({ to: e.email, ...msg }, { tenantId: req.user.tenantId, templateKey: 'rundmail' });
+      await getMailProvider().send(
+        { to: e.email, ...msg, headers: unsubscribeKopf(mailLinks) },
+        { tenantId: req.user.tenantId, templateKey: 'rundmail' },
+      );
       gesendet++;
     } catch (err) { fehler.push(`${e.email}: ${err.message}`); }
   }
@@ -193,6 +202,73 @@ router.post('/rundmail/plan', async (req, res) => {
     empfaenger: await plan.anzahl(db, req.user.tenantId, segment),
   });
 });
+
+/**
+ * v1.61.0 — Die Mail ansehen, bevor sie rausgeht.
+ *
+ * Eine Rundmail erreicht hunderte Menschen und lässt sich nicht
+ * zurückholen. Sie freizugeben, ohne sie gesehen zu haben, ist die
+ * teuerste Art, sich auf eine Vorlage zu verlassen.
+ *
+ * Gerendert wird mit echten Werten eines Empfängers aus dem gewählten
+ * Segment, nicht mit "Max Mustermann": Ein Platzhalter, der falsch
+ * geschrieben ist, fällt nur auf, wenn ein echter Name danebensteht.
+ */
+router.post('/rundmail/vorschau', async (req, res) => {
+  const betreff = String(req.body?.betreff || '').trim();
+  const body = String(req.body?.body_text || '').trim();
+  if (!body) return res.status(400).json({ error: 'Ohne Text keine Vorschau.' });
+
+  const segment = String(req.body?.segment || 'freigegeben');
+  const empfaenger = await plan.empfaenger(db, req.user.tenantId, segment);
+  const beispiel = empfaenger[0] || { vorname: 'Vorname', nachname: 'Nachname' };
+
+  const gerendert = render(
+    { subject: betreff || '(kein Betreff)', body_text: body },
+    { vorname: beispiel.vorname, nachname: beispiel.nachname },
+  );
+
+  res.json({
+    betreff: gerendert.subject,
+    html: gerendert.html,
+    text: gerendert.text,
+    beispiel: `${beispiel.vorname} ${beispiel.nachname}`,
+    empfaenger: empfaenger.length,
+    // Was einem beim Lesen entgeht und in der Mailbox auffällt.
+    hinweise: pruefeText(betreff, body),
+  });
+});
+
+/**
+ * Was an einem Rundmailtext auffällt.
+ *
+ * Keine Rechtschreibprüfung, sondern die drei Dinge, die bei einer Mail
+ * an hunderte Empfänger wirklich wehtun.
+ */
+function pruefeText(betreff, body) {
+  const raus = [];
+
+  // Ein Platzhalter, den niemand ersetzt, kommt als geschweifte Klammer an.
+  const unbekannt = [...String(body + betreff).matchAll(/\{\{(\w+)\}\}/g)]
+    .map((m) => m[1]).filter((n) => !['vorname', 'nachname'].includes(n));
+  if (unbekannt.length) {
+    raus.push(`Unbekannte Platzhalter: ${[...new Set(unbekannt)].join(', ')}. `
+      + 'Ersetzt werden nur {{vorname}} und {{nachname}}.');
+  }
+
+  // Markdown im Text landet als Zeichen in der Mail.
+  if (/\*\*/.test(body)) {
+    raus.push('Im Text stehen Sternchen. Die kommen als Sternchen an; '
+      + 'für Überschriften "## " am Zeilenanfang benutzen.');
+  }
+
+  if (!betreff) raus.push('Kein Betreff.');
+  else if (betreff.length > 70) {
+    raus.push(`Der Betreff hat ${betreff.length} Zeichen. Auf dem Handy sind nach etwa 40 Schluss.`);
+  }
+
+  return raus;
+}
 
 /** Was ist geplant, was ist raus? */
 router.get('/rundmail/plan', async (req, res) => {

@@ -1,0 +1,271 @@
+/**
+ * v1.61.0 — Das Maillayout im Phalanx-Design.
+ *
+ * Die Tests hier prüfen weniger, ob etwas hübsch ist, sondern ob es
+ * ankommt. Eine Mail durchläuft Outlook, Gmail und das iPhone, und jede
+ * dieser Umgebungen hat eine eigene Art, HTML kaputtzumachen.
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const { db } = require('../db/knex');
+const { seed } = require('../db/seed');
+const { app } = require('../index');
+const { layout, button, ueberschrift } = require('../utils/mailLayout');
+const { render, ohneAuszeichnung } = require('../utils/mailTemplates');
+const templates = require('../providers/mail/templates');
+
+let server; let baseUrl; let adminCookie;
+
+const post = (p, body, h = {}) =>
+  fetch(baseUrl + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: JSON.stringify(body || {}) });
+
+before(async () => {
+  await db.migrate.latest();
+  await seed();
+  server = app.listen(0);
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  adminCookie = (await post('/api/auth/login', {
+    email: process.env.ADMIN_EMAIL || 'admin@phalanx.example',
+    password: process.env.ADMIN_PASSWORD || 'phalanx-admin-2026',
+  })).headers.get('set-cookie');
+});
+
+after(async () => { server.close(); await db.destroy(); });
+
+/* -------------------------- Das Design kommt an -------------------------- */
+
+test('Die Mail trägt die Farben des Hauses', () => {
+  const html = layout(ueberschrift('Titel') + '<p>Text</p>');
+  assert.ok(html.includes('#c9a96e'), 'Gold, die Linie unter dem Logo');
+  assert.ok(html.includes('#f7f5f0'), 'Papier als Grund');
+  assert.ok(html.includes('#142536'), 'Navy in den Überschriften');
+  assert.ok(html.includes('Georgia'), 'Serifenschrift für Überschriften');
+});
+
+test('Das Logo ist das Logo, keine nachgebaute Wortmarke', () => {
+  /*
+   * Die erste Fassung hatte "PHALANX" in Georgia gesetzt. In
+   * components/Logo.jsx steht der Satz, der das entscheidet: Ein Logo
+   * zeichnet man nicht nach, man verwendet es.
+   */
+  const html = layout('<p>x</p>');
+  assert.match(html, /phalanx-logo\.png/, 'die echte Datei');
+  assert.match(html, /alt="Phalanx"/, 'Alt-Text, falls Bilder blockiert sind');
+  assert.ok(!html.includes('>PHALANX'), 'keine nachgesetzte Wortmarke');
+  assert.ok(!/Expert Network/i.test(html), 'das Logo trägt keinen Untertext');
+});
+
+test('Das alte Blau ist nirgends mehr', () => {
+  // #0f2a4a war das Blau vor dem Design-System aus v1.34.0. Es stand noch
+  // in jeder Mail, während die Oberfläche längst Navy war.
+  for (const html of [
+    layout('<p>x</p>'),
+    templates.verificationMail('tok').html,
+    templates.availabilityReminderMail('tok', 'Gregor', 56).html,
+    render({ subject: 's', body_text: 'Hallo' }, {}).html,
+  ]) {
+    assert.ok(!html.includes('#0f2a4a'), 'altes Blau');
+  }
+});
+
+/* ---------------------- Was Outlook und Gmail brauchen ------------------- */
+
+test('Das Gerüst ist eine Tabelle, kein Flexbox', () => {
+  const html = layout('<p>Text</p>');
+  assert.ok(html.includes('role="presentation"'), 'Tabellen als Layout, für Outlook');
+  assert.ok(!/display:\s*flex/.test(html), 'Flexbox gibt es in Outlook nicht');
+  assert.ok(!/display:\s*grid/.test(html), 'Grid auch nicht');
+});
+
+test('Der Knopf hat eine Outlook-Fassung', () => {
+  const b = button('https://experts.phalanx.de/x', 'Weiter');
+  assert.ok(b.includes('v:roundrect'), 'ohne VML sieht Outlook nur blauen Text');
+  assert.ok(b.includes('<!--[if mso]>'), 'und zwar nur Outlook');
+  assert.ok(b.includes('<!--[if !mso]>'), 'alle anderen bekommen das normale HTML');
+});
+
+test('Die einzige externe Ressource ist das Logo', () => {
+  /*
+   * Bilder in Mails sind ein Risiko: Viele Postfächer laden sie erst auf
+   * Klick. Für das Logo nehmen wir es in Kauf, weil eine nachgebaute
+   * Wortmarke auch dann falsch wäre, wenn sie geladen wird. Für alles
+   * andere gilt die Regel weiter.
+   */
+  const html = templates.inviteMail('tok', 'Gregor').html;
+  const bilder = html.match(/<img[^>]*>/gi) || [];
+  assert.strictEqual(bilder.length, 1, 'genau eines: das Logo');
+  assert.match(bilder[0], /phalanx-logo\.png/);
+  assert.ok(!/<link[^>]+stylesheet/i.test(html), 'externes CSS lädt in Mails nicht');
+  assert.ok(!/@import/.test(html), 'Webfonts auch nicht');
+});
+
+test('Die Typografie folgt der Hausvorgabe', () => {
+  const html = layout('<p>Text</p>');
+  assert.match(html, /font-size:16px/, '12pt');
+  assert.match(html, /line-height:1\.15/, 'Zeilenabstand 1,15');
+  assert.match(html, /text-align:justify/, 'Blocksatz');
+  assert.match(html, /hyphens:auto/, 'Trennung, sonst reißt der Blocksatz Löcher');
+});
+
+test('Fließtext fließt, Blöcke behalten ihre Umbrüche', () => {
+  /*
+   * Der Fehler, den Christian gesehen hat: Der Text wird in der Datei auf
+   * 76 Zeichen umbrochen, und jeder dieser Umbrüche wurde zu einem harten
+   * Zeilenumbruch. Auf dem Telefon stand dann die Hälfte jeder Zeile
+   * allein, manchmal nur ein Wort.
+   */
+  const r = render({
+    subject: 'T',
+    body_text: 'Ein langer Satz, der in der Quelldatei umbrochen wurde\nund hier weitergeht, obwohl er zusammengehört.'
+      + '\n\nDr. Christian Neusser\nPhalanx GmbH\nErlangen',
+  }, {});
+
+  const absaetze = r.html.match(/<p style="margin:0 0 15px;">[\s\S]*?<\/p>/g) || [];
+  assert.ok(!absaetze[0].includes('<br />'), 'Fließtext ohne harte Umbrüche');
+  assert.match(absaetze[0], /umbrochen wurde und hier weitergeht/, 'zu einer Zeile verbunden');
+  assert.ok(absaetze[1].includes('<br />'), 'die Signatur behält ihre Zeilen');
+});
+
+test('Die Mail bleibt unter der Gmail-Grenze', () => {
+  // Gmail schneidet ab etwa 102 KB ab und hängt "Nachricht gekürzt" an.
+  const lang = render({
+    subject: 'Test',
+    body_text: Array.from({ length: 40 }, (_, i) => `## Abschnitt ${i}\nEin Absatz Text dazu.`).join('\n\n'),
+  }, {});
+  assert.ok(lang.html.length < 102 * 1024, `${Math.round(lang.html.length / 1024)} KB`);
+});
+
+/* ------------------------- Die Vorschauzeile ----------------------------- */
+
+test('Die Vorschauzeile nimmt nicht die Anrede', () => {
+  const r = render({
+    subject: 'Test',
+    body_text: 'Hallo Gregor,\n\nseit dem Sommer hat sich einiges getan, und zwar genug für eine eigene Mail.',
+  }, {});
+  const kopf = r.html.slice(0, 1500);
+  assert.ok(kopf.includes('seit dem Sommer'), 'der erste echte Satz');
+  assert.ok(!/>\s*Hallo Gregor,/.test(kopf), 'nicht die Anrede');
+});
+
+test('Die Vorschauzeile ist im Mailtext unsichtbar', () => {
+  const r = render({ subject: 'T', body_text: 'Hallo,\n\nein Satz mit mehr als dreißig Zeichen darin.' }, {});
+  assert.match(r.html, /display:none/, 'sie steht da, aber sie wird nicht angezeigt');
+  assert.match(r.html, /mso-hide:all/, 'auch nicht in Outlook');
+});
+
+/* ------------------------- Zwischenüberschriften ------------------------- */
+
+test('"## " wird eine Überschrift und verschwindet aus dem Text', () => {
+  const r = render({ subject: 'T', body_text: 'Vorher\n\n## Die Überschrift\n\nNachher' }, {});
+  assert.ok(r.html.includes('<h2'), 'im HTML gesetzt');
+  assert.ok(r.html.includes('Die Überschrift'));
+  assert.ok(!r.html.includes('##'), 'kein Doppelkreuz im HTML');
+  assert.ok(!r.text.includes('##'), 'und keines im Nur-Text-Teil');
+  assert.ok(r.text.includes('Die Überschrift'), 'der Text bleibt aber stehen');
+});
+
+test('Eine Überschrift mitten im Absatz teilt ihn', () => {
+  const r = render({ subject: 'T', body_text: 'Erste Zeile\n## Dazwischen\nDritte Zeile' }, {});
+  const h2 = r.html.indexOf('<h2');
+  assert.ok(h2 > r.html.indexOf('Erste Zeile'), 'die Überschrift steht nach der ersten Zeile');
+  assert.ok(r.html.indexOf('Dritte Zeile') > h2, 'und vor der dritten');
+});
+
+test('Doppelkreuze mitten im Satz bleiben stehen', () => {
+  // "## " gilt nur am Zeilenanfang. Sonst würde "Nr. ## 5" zur Überschrift.
+  const r = render({ subject: 'T', body_text: 'Ein Satz mit ## mittendrin.' }, {});
+  assert.ok(!r.html.includes('<h2'));
+  assert.ok(r.text.includes('##'));
+});
+
+test('ohneAuszeichnung lässt den Rest unberührt', () => {
+  assert.strictEqual(ohneAuszeichnung('## Titel\nText'), 'Titel\nText');
+  assert.strictEqual(ohneAuszeichnung('Kein Titel'), 'Kein Titel');
+  assert.strictEqual(ohneAuszeichnung(''), '');
+  assert.strictEqual(ohneAuszeichnung(null), '');
+});
+
+/* ------------------------- Platzhalter und Link -------------------------- */
+
+test('Der Link wird zum Knopf, nicht zu einem Absatz mit Adresse', () => {
+  const r = render({ subject: 'T', body_text: 'Text\n\n{{link}}\n\nGruß' },
+    { link: 'https://experts.phalanx.de/x', link_label: 'Jetzt bestätigen' });
+  assert.ok(r.html.includes('Jetzt bestätigen'));
+  assert.ok(r.html.includes('v:roundrect'));
+  assert.ok(r.text.includes('https://experts.phalanx.de/x'), 'im Textteil die nackte Adresse');
+});
+
+test('Platzhalter werden ersetzt, auch im Betreff', () => {
+  const r = render({ subject: 'Hallo {{vorname}}', body_text: 'Lieber {{vorname}} {{nachname}}' },
+    { vorname: 'Gregor', nachname: 'Hofmann' });
+  assert.strictEqual(r.subject, 'Hallo Gregor');
+  assert.ok(r.html.includes('Gregor Hofmann'));
+  assert.ok(!r.html.includes('{{'), 'keine Klammern übrig');
+});
+
+/* ---------------------------- Die Vorschau ------------------------------- */
+
+test('Die Vorschau rendert mit einem echten Empfänger', async () => {
+  const d = await (await post('/api/mails/rundmail/vorschau', {
+    betreff: 'Test an {{vorname}}',
+    body_text: 'Hallo {{vorname}},\n\n## Ein Abschnitt\nMit genug Text für die Vorschauzeile.',
+    segment: 'alle',
+  }, { cookie: adminCookie })).json();
+
+  assert.ok(d.html.includes('<h2'));
+  assert.ok(d.beispiel, 'der Name, mit dem gerendert wurde');
+  assert.ok(!d.html.includes('{{'), 'nichts Unersetztes');
+  assert.ok(typeof d.empfaenger === 'number');
+});
+
+test('Die Vorschau meldet, was in der Mailbox auffallen würde', async () => {
+  const d = await (await post('/api/mails/rundmail/vorschau', {
+    betreff: 'Ein sehr langer Betreff, der auf jedem Telefon abgeschnitten wird und trotzdem weitergeht',
+    body_text: 'Hallo {{firmenname}},\n\n**Fett** geht nicht.',
+  }, { cookie: adminCookie })).json();
+
+  const alle = d.hinweise.join(' ');
+  assert.match(alle, /firmenname/, 'unbekannter Platzhalter');
+  assert.match(alle, /Sternchen/, 'Markdown im Text');
+  assert.match(alle, /Betreff/, 'zu lang');
+});
+
+test('Ohne Text keine Vorschau', async () => {
+  assert.strictEqual((await post('/api/mails/rundmail/vorschau', { betreff: 'x' }, { cookie: adminCookie })).status, 400);
+});
+
+test('Die Vorschau ist Verwaltungssache', async () => {
+  assert.strictEqual((await post('/api/mails/rundmail/vorschau', { body_text: 'x' })).status, 401);
+});
+
+/* ------------------------- Die echte Rundmail ---------------------------- */
+
+test('Der Dezembertext läuft sauber durch', () => {
+  /*
+   * Kein Schönheitstest: Dieser Text geht an alle Experten. Was hier
+   * durchrutscht, steht in hunderten Postfächern.
+   */
+  const body = [
+    'Hallo {{vorname}},',
+    '',
+    'seit dem Sommer habe ich eine Menge am Expert Network umgebaut.',
+    '',
+    '## Wir fragen seltener nach deiner Verfügbarkeit.',
+    '',
+    'Alle vierzehn Tage war zu oft.',
+    '',
+    '## Jetzt die zwei Bitten.',
+    '',
+    'Die erste.',
+  ].join('\n');
+
+  const r = render({ subject: 'Was sich geändert hat, und wo ich eure Hilfe brauche', body_text: body },
+    { vorname: 'Gregor' });
+
+  assert.strictEqual((r.html.match(/<h2/g) || []).length, 2);
+  assert.ok(!r.html.includes('–'), 'kein Halbgeviertstrich');
+  assert.ok(!r.html.includes('—'), 'kein Geviertstrich');
+  assert.ok(!r.text.includes('##'));
+  assert.ok(!r.html.includes('{{'));
+  assert.ok(r.subject.length <= 70, `Betreff ${r.subject.length} Zeichen`);
+});

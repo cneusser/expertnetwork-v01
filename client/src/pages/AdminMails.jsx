@@ -141,6 +141,9 @@ function RundmailTab() {
   // v1.54.0: Eine Rundmail schreibt man abends und verschickt sie morgens.
   const [wann, setWann] = useState('');
   const [plaene, setPlaene] = useState([]);
+  // v1.61.0: Niemand gibt eine Mail an hunderte Menschen frei, ohne sie
+  // gesehen zu haben.
+  const [vorschau, setVorschau] = useState(null);
 
   const ladePlaene = () => api.get('/api/mails/rundmail/plan')
     .then((d) => setPlaene(d.plaene)).catch(() => {});
@@ -178,6 +181,16 @@ function RundmailTab() {
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <button className="btn" type="button"
+        style={{ width: 'auto', background: 'transparent', border: '1px solid rgba(20,37,54,.25)', color: 'var(--navy)' }}
+        disabled={!body}
+        onClick={async () => {
+          try {
+            setVorschau(await api.post('/api/mails/rundmail/vorschau', {
+              betreff: subject, body_text: body, segment: status,
+            }));
+          } catch (e) { setMsg({ ok: false, text: e.message }); }
+        }}>Vorschau</button>
       {wann && (
         <button className="btn" style={{ width: 'auto' }} disabled={busy || !subject || !body || !anzahl}
           onClick={async () => {
@@ -209,6 +222,32 @@ function RundmailTab() {
         {busy ? 'Wird versendet…' : 'Jetzt senden'}
       </button>
       </div>
+
+      {vorschau && (
+        <Modal onClose={() => setVorschau(null)}>
+          <h3 style={{ marginTop: 0 }}>So kommt sie an</h3>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Gerendert mit den Daten von {vorschau.beispiel}, einem echten Empfänger aus
+            dem gewählten Kreis. Insgesamt {vorschau.empfaenger} Empfänger.
+          </p>
+
+          {vorschau.hinweise?.length > 0 && (
+            <div className="msg msg-error" style={{ fontSize: 13 }}>
+              {vorschau.hinweise.map((h) => <div key={h}>{h}</div>)}
+            </div>
+          )}
+
+          <p style={{ fontSize: 13, margin: '10px 0 4px' }}>
+            <strong>Betreff:</strong> {vorschau.betreff}
+          </p>
+          {/* sandbox ohne allow-scripts: Die Vorschau zeigt, sie führt nichts aus. */}
+          <iframe title="Mailvorschau" srcDoc={vorschau.html} sandbox=""
+            style={{ width: '100%', height: '55vh', border: '1px solid var(--grey-200)', borderRadius: 6, background: '#fff' }} />
+          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <button type="button" className="tab" onClick={() => setVorschau(null)}>Schließen</button>
+          </div>
+        </Modal>
+      )}
 
       {/* Geplante Versände. Ein Entwurf geht nie von allein raus — das ist
           der Unterschied zwischen einem Plan und einer Falle. */}

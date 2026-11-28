@@ -2,6 +2,61 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.61.0 — Mails sehen aus wie Phalanx, und man kann sie abbestellen
+
+Das Design-System aus v1.34.0 kam in der Oberflaeche an, in den Mails nie.
+Dort stand weiter Arial auf dem alten Blau #0f2a4a, und jede Mail sah aus wie
+von einem anderen Absender.
+
+**Das Layout.** Neue Datei `utils/mailLayout.js`, von dort beziehen jetzt alle
+Mails ihren Rahmen: das echte Logo, Goldlinie, Papier als Grund, Georgia fuer
+Ueberschriften. Tabellen und Inline-Styles, weil Outlook mit der Word-Engine
+rendert und Flexbox dort nicht existiert. Der Knopf hat eine VML-Fassung,
+sonst waere er in Outlook nur blauer Text.
+
+- Das Logo ist die echte Datei, keine nachgesetzte Wortmarke, und ohne
+  Untertext. In `components/Logo.jsx` steht der Satz, der das entscheidet:
+  Ein Logo zeichnet man nicht nach, man verwendet es. Der Preis ist bekannt:
+  Viele Postfaecher laden Bilder erst auf Klick, dann traegt der Alt-Text die
+  Marke.
+- Typografie nach Hausvorgabe: 12pt, Zeilenabstand 1,15, Blocksatz mit
+  Silbentrennung.
+- Vorschauzeile fuer Gmail und Apple Mail. Ohne sie steht dort "Hallo
+  Christian," neben dem Betreff.
+- Zwischenueberschriften mit "## " am Zeilenanfang. Im HTML gesetzt, im
+  Nur-Text-Teil ohne die Doppelkreuze.
+- Vorschau vor dem Freigeben, gerendert mit einem echten Empfaenger, mit
+  Hinweisen auf unbekannte Platzhalter, Markdown im Text und zu lange
+  Betreffzeilen.
+
+**Behoben:** Einzelne Zeilenumbrueche wurden zu harten Umbruechen. Auf dem
+Telefon stand dann die Haelfte jeder Zeile allein, manchmal nur ein Wort.
+Jetzt fliesst Fliesstext; Bloecke aus kurzen Zeilen (Signatur, Anschrift)
+behalten ihre Umbrueche.
+
+**Abmelden, pflegen, gehen.** Eine Rundmail ohne Abmeldemoeglichkeit ist
+angreifbar. Drei Stufen, die man auseinanderhalten muss:
+
+- Keine Rundmails mehr. Projektanfragen laufen weiter.
+- Gar keine Mails mehr. Das Profil bleibt.
+- Austragen aus dem Netzwerk, Art. 17 DSGVO.
+
+Die Loeschung wird angefragt, nicht vollzogen: Ein Klick aus einer Mail darf
+kein Profil vernichten, an dem jemand zwanzig Jahre gebaut hat, zumal
+Mailprogramme Links beim Scannen vorab aufrufen. Loeschanfragen stehen unter
+`/api/experts/loeschanfragen` mit Wartezeit und werden ab drei Wochen als
+dringend markiert; die Frist aus Art. 12 DSGVO ist ein Monat.
+
+Dazu: List-Unsubscribe-Kopf, damit Gmail und Outlook ihren eigenen
+Abmeldeknopf zeigen. Das klingt nach Nachteil, ist aber der staerkste Hebel
+fuer Zustellbarkeit: Eine Abmeldung wiegt fuer die Reputation viel leichter
+als eine Spam-Meldung.
+
+Jede Mail traegt jetzt vier Links: Profil pflegen (ohne Anmeldung),
+phalanx.de, keine Rundmails mehr, austragen.
+
+Migration 0052.
+
 ## v1.60.0 — Satz, Spesen und Termin stehen in der Anfrage
 
 Letzte Etappe aus dem Klaiton-Vergleich. Drei Dinge, die bisher im Gespraech

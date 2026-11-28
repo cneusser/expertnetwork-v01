@@ -1783,6 +1783,33 @@ router.delete('/:id(\\d+)/skills/:skillId(\\d+)', requireRole('admin'), async (r
  * Audit-Einträge werden anonymisiert (Append-only-Trigger dafür kurzzeitig,
  * protokolliert deaktiviert) und ein Lösch-Nachweis geschrieben.
  */
+/**
+ * v1.61.0 — Wer gehen möchte.
+ *
+ * Eine Löschung, die per Mail angefragt wird, muss jemanden erreichen.
+ * Ohne diese Liste steht die Anfrage in der Datenbank und sonst nirgends,
+ * und die Frist aus Art. 12 DSGVO läuft trotzdem.
+ */
+router.get('/loeschanfragen', requireRole('admin'), async (req, res) => {
+  const zeilen = await db('experts')
+    .where({ tenant_id: req.user.tenantId })
+    .whereNotNull('loeschung_angefragt_am')
+    .select('id', 'vorname', 'nachname', 'email', 'firma', 'loeschung_angefragt_am')
+    .orderBy('loeschung_angefragt_am', 'asc');
+
+  res.json({
+    anfragen: zeilen.map((z) => {
+      const tage = Math.floor((Date.now() - new Date(z.loeschung_angefragt_am)) / 86400000);
+      return {
+        ...z,
+        wartet_tage: tage,
+        // Art. 12 Abs. 3 DSGVO: einen Monat. Ab drei Wochen wird es eng.
+        dringend: tage >= 21,
+      };
+    }),
+  });
+});
+
 router.delete('/:id(\\d+)', requireRole('admin'), async (req, res) => {
   const expert = await db('experts').where({ id: Number(req.params.id), tenant_id: req.user.tenantId }).first();
   if (!expert) return res.status(404).json({ error: 'Experte nicht gefunden' });

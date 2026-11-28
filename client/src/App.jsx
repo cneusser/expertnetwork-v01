@@ -22,6 +22,7 @@ import AdminAbrechnung from './pages/AdminAbrechnung';
 import AdminAnsprache from './pages/AdminAnsprache';
 import Bewertung from './pages/Bewertung';
 import ReferenzBestaetigen from './pages/ReferenzBestaetigen';
+import Abmelden from './pages/Abmelden';
 import ProviderPortal from './pages/ProviderPortal';
 import Mitmachen from './pages/Mitmachen';
 import AdminSkills from './pages/AdminSkills';
@@ -72,6 +73,8 @@ export default function App() {
           <Route path="/bewertung" element={<Bewertung />} />
           {/* v1.58.0: Ein ehemaliger Auftraggeber bestätigt eine Referenz. Kein Konto. */}
           <Route path="/referenz" element={<ReferenzBestaetigen />} />
+          {/* v1.61.0: Abmelden und austragen, ohne Anmeldung. */}
+          <Route path="/abmelden" element={<Abmelden />} />
           <Route path="/register" element={<Register />} />
           <Route path="/register-kunde" element={<RegisterKunde />} />
           <Route path="/verify" element={<VerifyEmail />} />

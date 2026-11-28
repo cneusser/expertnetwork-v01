@@ -55,7 +55,16 @@ async function empfaenger(db, tenantId, segment, abId = 0) {
     .whereNull('revoked_at').where('expires_at', '>', db.fn.now())
     .pluck('user_id'));
 
-  return experten.filter((e) => erlaubt.has(e.user_id));
+  /*
+   * v1.61.0 — Wer abbestellt hat, bekommt nichts.
+   *
+   * Die Einwilligung ist die rechtliche Schranke, die Abmeldung die
+   * persönliche. Beide zählen, und die persönliche wiegt schwerer: Wer
+   * trotz Abmeldung Post bekommt, meldet die nächste Mail als Spam, und
+   * das kostet die Zustellbarkeit für alle anderen mit.
+   */
+  const { darfMail } = require('./mailrechte');
+  return experten.filter((e) => erlaubt.has(e.user_id) && darfMail(e, 'rundmail'));
 }
 
 /** Zählt, ohne zu verschicken. Für die Vorschau vor der Freigabe. */
@@ -88,14 +97,20 @@ async function verschickePortion(db, plan) {
   let gesendet = 0;
   let letzte = plan.letzte_expert_id;
 
+  const { links, unsubscribeKopf } = require('./mailrechte');
+
   for (const e of dran) {
+    // Je Empfänger eigene Links: Sie tragen seinen Schlüssel.
+    const mailLinks = await links(db, e);
     const msg = render(
       { subject: plan.betreff, body_text: plan.body_text },
-      { vorname: e.vorname, nachname: e.nachname },
+      { vorname: e.vorname, nachname: e.nachname, mailLinks },
     );
     try {
-      await getMailProvider().send({ to: e.email, ...msg },
-        { tenantId: plan.tenant_id, templateKey: 'rundmail' });
+      await getMailProvider().send(
+        { to: e.email, ...msg, headers: unsubscribeKopf(mailLinks) },
+        { tenantId: plan.tenant_id, templateKey: 'rundmail' },
+      );
       gesendet++;
     } catch (err) {
       // Eine kaputte Adresse hält den Rest nicht auf. Sie steht hinterher da.
