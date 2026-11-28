@@ -1,19 +1,20 @@
-# Rundmail an die Experten — nach v1.60.0
+# Rundmail an die Experten, Stand v1.60.0
 
-Ersetzt `rundmail-november-2026.md`. Die alte Fassung war für den Stand
-v1.51.0 geschrieben und ist überholt: Seitdem sind fünf Etappen dazugekommen,
-und zwei davon verlangen den Experten etwas ab.
+Ersetzt `rundmail-november-2026.md`. Die Novemberfassung war für v1.51.0
+geschrieben und stimmt nicht mehr.
 
-Zum Einfügen in **Verwaltung → Kommunikation → Rundmail**, Zeitpunkt setzen,
-unten freigeben. Platzhalter `{{vorname}}` und `{{nachname}}` werden je
-Empfänger ersetzt.
+Einfügen unter Verwaltung, Kommunikation, Rundmail. Zeitpunkt setzen, unten
+freigeben. `{{vorname}}` und `{{nachname}}` werden je Empfänger ersetzt.
+
+Der Versand nimmt reinen Text. Keine Sternchen, keine Markdown-Auszeichnung,
+sonst kommen sie als Zeichen an.
 
 ---
 
 **Betreff:**
 
 ```
-Was sich im Expert Network geändert hat — und eine Bitte um zehn Minuten
+Was sich geändert hat, und wo ich eure Hilfe brauche
 ```
 
 **Text:**
@@ -21,100 +22,108 @@ Was sich im Expert Network geändert hat — und eine Bitte um zehn Minuten
 ```
 Hallo {{vorname}},
 
-seit dem Sommer ist einiges am Expert Network passiert, und fast alles davon
-geht auf Rückmeldungen von euch zurück. Hier das Wichtigste, und am Ende
-eine konkrete Bitte.
+seit dem Sommer habe ich eine Menge am Expert Network umgebaut. Fast jede
+dieser Änderungen geht auf eine Mail zurück, die mir einer von euch
+geschrieben hat. Deshalb zuerst, was anders ist. Zwei Bitten kommen am Ende,
+die kosten dich etwa zehn Minuten.
 
 Wir fragen seltener nach deiner Verfügbarkeit.
-Alle zwei Wochen war zu oft. Künftig alle acht Wochen — und wenn dir das
-immer noch zu häufig oder im Gegenteil zu selten ist, stellst du es selbst
-um: auf der Bestätigungsseite, die du aus unserer Erinnerungsmail aufrufst,
-auf vier, acht oder zwölf Wochen. Zwei Klicks, keine Anmeldung.
 
-Absagen kommen von uns, nicht aus dem System.
-Es konnte passieren, dass du den Stand "Absage" in deiner Projektliste
-gesehen hast, bevor dir jemand geschrieben hatte. Das war die falsche
-Reihenfolge, und es tut mir leid, wenn es dich so erwischt hat. Ab sofort
-siehst du eine Absage erst, wenn wir sie dir auch geschickt haben.
+Alle vierzehn Tage war zu oft. Das hat mir im November jemand ziemlich
+deutlich geschrieben, und er hatte recht: Die Zahl stand seit dem ersten Tag
+im System, und geprüft hatte sie nie jemand. Künftig melden wir uns alle acht
+Wochen. Falls dir das immer noch zu häufig ist, oder umgekehrt zu selten, auf
+der Bestätigungsseite aus unserer Erinnerungsmail stellst du es selbst um.
+Vier, acht oder zwölf Wochen, zwei Klicks, ohne Anmeldung.
 
-Projektanfragen sagen jetzt, worum es geht.
-Du siehst den Tagessatz, den der Kunde zahlt, die Spesenregelung und — wenn
-bekannt — das Zeitfenster für die Gespräche. Damit kannst du entscheiden,
-bevor du Zeit investierst. Den Termin kannst du gleich mit beantworten.
+Absagen kommen von mir, nicht aus dem System.
 
-Pflicht und Kür sind getrennt.
+Es konnte passieren, dass in deiner Projektliste "Absage" stand, bevor dir
+jemand geschrieben hatte. Das war die falsche Reihenfolge. Es tut mir leid,
+wenn es dich so erwischt hat. Jetzt siehst du eine Absage erst dann, wenn sie
+auch bei dir im Postfach liegt.
+
+Anfragen sagen endlich, worum es geht.
+
+Tagessatz des Kunden, Spesenregelung und, wenn ich den Termin fürs Gespräch
+schon kenne, auch der. Du kannst also entscheiden, bevor du Zeit
+hineinsteckst, und den Termin gleich mitbeantworten.
+
+Pflicht und Kür stehen getrennt.
+
 In den Anfragen steht künftig, welche Anforderungen zwingend sind und welche
-wünschenswert. Das ist auch für uns eine Umstellung: Wer eine Pflicht nicht
-erfüllt, bekommt die Anfrage gar nicht erst — statt eine, bei der er von
-vornherein keine Chance hatte.
+nett wären. Das ändert auch etwas für mich: Wer eine Pflichtanforderung nicht
+erfüllt, bekommt die Anfrage gar nicht erst. Lieber eine Mail weniger als
+eine, bei der von vornherein nichts zu holen war.
 
-Und jetzt die Bitte: zehn Minuten für dein Profil.
-Zwei Dinge sind neu, und beide helfen genau dann, wenn eine Anfrage
-hereinkommt und wir schnell sein müssen.
+Jetzt die zwei Bitten.
 
-1. Projektreferenzen sind jetzt eine eigene Liste.
-   Bisher standen Mandate zwischen Festanstellungen im Lebenslauf. Für einen
-   Interim-Manager ist das aber das Entscheidende: was du gemacht hast, in
-   welcher Branche, mit welchem Ergebnis. Wenn du deine Karriereliste
-   öffnest, schlagen wir dir vor, welche Einträge nach Mandaten aussehen —
-   du bestätigst oder lässt es. Die Karrierestation bleibt erhalten.
+Die erste. Deine Projektreferenzen sind jetzt eine eigene Liste.
 
-2. Referenzen lassen sich bestätigen.
-   Auf Wunsch schicken wir deinem damaligen Auftraggeber einen Link mit
-   einer einzigen Frage: Hat diese Person das bei Ihnen gemacht? Er sieht
-   nur diese eine Referenz, nichts sonst. Beim Kunden steht später "vier von
-   sechs Referenzen bestätigt" — eine Aussage, die niemand behaupten kann,
-   der sie nicht erhoben hat.
+Bisher standen Mandate mitten zwischen Festanstellungen im Lebenslauf. Für
+einen Interim-Manager ist das verkehrt herum: Die Mandate sind das, wonach
+ein Kunde fragt, der Rest ist Vorgeschichte. Wenn du deine Karriereliste
+öffnest, schlage ich dir vor, welche Einträge nach Mandaten aussehen. Du
+bestätigst oder lässt es bleiben. Die Karrierestation bleibt in jedem Fall
+stehen, da geht nichts verloren.
 
-   Das geht nur mit deiner Zustimmung, und du bestimmst, wen wir fragen.
-   Melde dich, wenn du das für ein Mandat nutzen möchtest.
+Ehrlich gesagt bin ich gespannt, wie gut die Vorschläge bei euch treffen. Bei
+meinem eigenen Profil lagen vier klar richtig und acht waren Grenzfälle, die
+ich selbst entscheiden musste.
 
-Was uns weiterhilft:
-Sag uns, was stört. Jede der Änderungen oben geht auf eine einzelne Mail
-zurück, die sich jemand die Mühe gemacht hat zu schreiben. Antworte einfach
-auf diese Nachricht — sie landet bei mir, nicht in einem Postfach, das
-niemand liest. Auch zwei Sätze helfen, und Kritik ist mir lieber als
-Höflichkeit.
+Die zweite. Referenzen lassen sich bestätigen.
+
+Wenn du möchtest, schicke ich deinem damaligen Auftraggeber einen Link mit
+genau einer Frage: Hat diese Person das bei Ihnen gemacht? Er sieht nur diese
+eine Referenz. Nicht dein Profil, nicht die anderen Mandate, nicht deinen
+Satz. Beim Kunden steht später "vier von sechs Referenzen bestätigt", und das
+kann niemand behaupten, der es nicht erhoben hat.
+
+Das passiert nur, wenn du ja sagst, und du bestimmst, wen ich frage. Schreib
+mir, wenn du es für ein Mandat brauchst.
+
+Und was mir am meisten hilft:
+
+Sag mir, was dich stört. Alles oben kam genau so zustande. Antworte einfach
+auf diese Mail, sie landet bei mir und nicht in einem Postfach, das keiner
+liest. Zwei Sätze reichen. Kritik ist mir deutlich lieber als Höflichkeit.
 
 Herzliche Grüße
 Christian
 
 Dr. Christian Neusser
 Phalanx GmbH
-neusser@phalanx.de · +49 9131 920 60 75
+neusser@phalanx.de, +49 9131 920 60 75
 ```
 
 ---
 
-## Was bewusst nicht drinsteht
+## Was bewusst fehlt
 
-**Die Skill-Skala mit Stufen 1 bis 3.** Sie ist gebaut, aber noch nicht
-ausgerollt — wer sie jetzt ankündigt, erzeugt eine Aufgabe, die noch keine
-Oberfläche hat. Gehört in die nächste Rundmail.
+Die Skill-Skala von eins bis drei ist gebaut, hat aber noch keine Oberfläche.
+Wer sie ankündigt, erzeugt eine Aufgabe, die niemand erledigen kann. Kommt in
+die nächste Rundmail.
 
-**Die Marge.** Die Anfrage nennt den Kundensatz, nicht, was davon bei uns
-bleibt. Das ist eine bewusste Entscheidung aus dem Klaiton-Vergleich: Bei
-Aufschlägen, die je Kunde verschieden sind, schafft Offenlegung nur
-Verhandlungsdruck im Einzelfall.
+Die Marge. Die Anfrage nennt den Kundensatz, nicht, was davon bei uns bleibt.
+Klaiton legt seine 25 Prozent offen, weil sie dort überall gleich sind. Bei
+Aufschlägen, die je Kunde schwanken, schafft Offenlegung nur Verhandlungsdruck
+im Einzelfall.
 
-**Die aufklappbaren Abschnitte und die Paketaktualisierung.** Beides merkt
-man beim Benutzen oder gar nicht. Eine Rundmail, die alles aufzählt, wird
-nicht gelesen.
+Aufklappbare Abschnitte und die Paketaktualisierung. Merkt man beim Benutzen
+oder gar nicht.
 
-## Zum Zeitpunkt
+## Zur Reihenfolge
 
-Die beiden Bitten am Ende sind der eigentliche Zweck dieser Mail, und sie
-verlangen Arbeit. Deshalb steht vorher, was wir **für** die Experten getan
-haben — seltener fragen, ehrlicher absagen, mehr Information in der Anfrage.
-Eine Mail, die nur um Datenpflege bittet, wird weggeklickt.
+Die beiden Bitten sind der eigentliche Zweck der Mail, und sie machen Arbeit.
+Deshalb steht davor, was wir für die Experten getan haben. Eine Mail, die nur
+um Datenpflege bittet, wird weggeklickt.
 
-Gregor hat sich im November über zu häufige Mails beschwert. Diese hier ist
-zu rechtfertigen, weil ihre erste Nachricht lautet "wir schreiben dir
-seltener". Sie sollte aber für ein Quartal die letzte an alle bleiben.
+Gregor hat sich im November über zu häufige Mails beschwert. Diese hier geht
+durch, weil ihre erste Nachricht lautet: Wir schreiben seltener. Für ein
+Quartal sollte sie dann aber die letzte an alle bleiben.
 
-## Vorher zu prüfen
+## Vorher
 
-Die Referenz-Prüfliste zeigt bei dir selbst vier eindeutige Mandate und acht
-zum Ansehen. Bevor die Mail rausgeht, lohnt ein eigener Durchgang: Wer
-anderen Datenpflege empfiehlt, sollte sie vorgemacht haben, und du wirst beim
-Durchgehen merken, ob die Vorschläge taugen.
+Geh deine eigene Referenz-Prüfliste durch, bevor die Mail rausgeht. Wer
+anderen Datenpflege empfiehlt, sollte sie vorgemacht haben, und du merkst
+dabei, ob die Vorschläge taugen.
