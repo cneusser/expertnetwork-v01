@@ -103,6 +103,32 @@ app.use('/api', require('./routes/handover')); // Uebergabe an Capitalmatch (Adm
 
 // Produktion: gebauten Client ausliefern (ein Railway-Service für beides).
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
+
+/*
+ * v1.61.3 — Markenbilder duerfen von aussen geladen werden.
+ *
+ * Helmet setzt auf jede Antwort `Cross-Origin-Resource-Policy:
+ * same-origin`. Fuer API-Antworten ist das richtig und bleibt. Fuer das
+ * Logo ist es falsch, und zwar an zwei Stellen gleichzeitig:
+ *
+ *   - Die Mailvorschau in der Verwaltung zeigt das HTML in einem
+ *     abgeschotteten Rahmen (`sandbox=""`). Der hat keinen eigenen
+ *     Ursprung, also ist jedes Bild fuer ihn fremd, und der Browser
+ *     verwirft es. Genau deshalb stand dort ein leerer Rahmen, obwohl
+ *     APP_URL gesetzt und die Datei erreichbar war.
+ *   - Ein Mailprogramm laedt das Logo ohnehin von fremdem Ursprung aus.
+ *
+ * Ein oeffentliches Logo ist nichts, was geschuetzt werden muesste: Es
+ * steht so schon auf phalanx.de. Deshalb hier, und nur hier, die
+ * Freigabe. Die Regel greift vor `express.static`, damit sie auch fuer
+ * Dateien gilt, die von dort kommen.
+ */
+app.use((req, res, next) => {
+  if (/\.(png|jpe?g|gif|svg|webp|ico)$/i.test(req.path)) {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  }
+  next();
+});
 app.use(express.static(clientDist));
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();

@@ -2,6 +2,34 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.61.3 — Das Logo in der Vorschau, und die Versionsnummer stimmt wieder
+
+Zwei Dinge, die beide daher kamen, dass eine Angabe an zwei Stellen lag.
+
+**Das Logo blieb leer, obwohl alles gesetzt war.** Die Ursache war nicht
+die Adresse, die stimmte. Helmet setzt auf jede Antwort
+`Cross-Origin-Resource-Policy: same-origin`. Die Mailvorschau zeigt das
+HTML in einem abgeschotteten Rahmen (`sandbox=""`), und der hat keinen
+eigenen Ursprung: Fuer ihn ist jedes Bild fremd, also verwirft der
+Browser es. Dieselbe Schranke trifft ein Mailprogramm, das das Logo von
+aussen laedt.
+
+- Fuer Bilddateien steht der Kopf jetzt auf `cross-origin`. Nur dafuer.
+  API-Antworten bleiben zu. Ein oeffentliches Logo ist nichts, was
+  geschuetzt werden muesste; es steht so schon auf phalanx.de.
+
+**In der Fusszeile stand v1.37.0.** Bei einer Anwendung, die bei v1.61
+war: vierundzwanzig Releases Rueckstand. Die Zahl lag in
+`client/src/version.js` und wollte bei jedem Release von Hand
+mitgepflegt werden. Das passiert auf Dauer nicht.
+
+- `vite.config.js` liest sie jetzt aus `client/package.json` und reicht
+  sie als `__APP_VERSION__` in den Bauvorgang. Die Datei `version.js`
+  gibt nur noch weiter, was von dort kommt. Vergessen laesst sie sich
+  damit nicht mehr.
+
+Ein neuer Test, 547 Tests gruen.
+
 ## v1.61.2 — Die Adresse der Anwendung steht an einer Stelle
 
 Aufgefallen an einem leeren Bildrahmen in der Mailvorschau, und dahinter

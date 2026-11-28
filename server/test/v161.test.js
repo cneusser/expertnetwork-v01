@@ -398,3 +398,19 @@ test('Alle Mailwege benutzen dieselbe Adresse', () => {
 
   if (sichern === undefined) delete process.env.APP_URL; else process.env.APP_URL = sichern;
 });
+
+test('Das Logo darf von aussen geladen werden, die API nicht', async () => {
+  /*
+   * Helmet setzt auf jede Antwort Cross-Origin-Resource-Policy:
+   * same-origin. Fuer das Logo ist das falsch: Die Mailvorschau laeuft
+   * in einem abgeschotteten Rahmen ohne eigenen Ursprung, und ein
+   * Mailprogramm laedt ohnehin von fremdem Ursprung. Deshalb stand in
+   * der Vorschau ein leerer Rahmen, obwohl die Datei erreichbar war.
+   */
+  const bild = await fetch(`${baseUrl}/phalanx-logo.png`);
+  assert.strictEqual(bild.headers.get('cross-origin-resource-policy'), 'cross-origin');
+
+  // Die API bleibt zu. Die Lockerung gilt nur fuer Bilddateien.
+  const api = await fetch(`${baseUrl}/api/health`);
+  assert.notStrictEqual(api.headers.get('cross-origin-resource-policy'), 'cross-origin');
+});
