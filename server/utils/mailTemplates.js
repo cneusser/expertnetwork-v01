@@ -539,14 +539,30 @@ function render(tpl, vars) {
   const vorschauText = text.split(/\n+/).map((z) => z.trim())
     .find((z) => z.length > 30 && !/^hallo\b/i.test(z)) || null;
 
+  /*
+   * Der große Aufruf zum Pflegen.
+   *
+   * Nur, wenn die Mail nicht schon einen eigenen Knopf hat: Eine
+   * Bestätigungsmail mit zwei großen Knöpfen nebeneinander führt dazu,
+   * dass der falsche geklickt wird. Der eigene Zweck der Mail hat
+   * Vorrang; das Pflegen bleibt dann der Link in der Fußzeile.
+   */
+  const { profilAufruf } = require('./mailLayout');
+  const aktion = mailLinks && mailLinks.profil && !vars.link
+    ? profilAufruf(mailLinks.profil) : null;
+
   const { fusszeile } = require('./mailrechte');
   const html = layout(htmlBody, {
     vorschauText,
-    fusszeile: mailLinks ? fusszeile(mailLinks) : null,
+    aktion,
+    fusszeile: mailLinks ? fusszeile(mailLinks, { profilImBlock: !!aktion }) : null,
   });
 
   // Link nur anhängen, wenn er nicht ohnehin per {{link}} im Text steht (sonst doppelt).
-  const textOut = tpl.body_text.includes('{{link}}') || !vars.link ? text : `${text}\n\n${vars.link}`;
+  let textOut = tpl.body_text.includes('{{link}}') || !vars.link ? text : `${text}\n\n${vars.link}`;
+  // Was in der HTML-Fassung ein Knopf ist, muss in der Textfassung eine
+  // Zeile sein. Sonst steht der wichtigste Weg nur im Bildformat.
+  if (aktion) textOut += `\n\nProfil pflegen (ohne Anmeldung): ${mailLinks.profil}`;
   return { subject, html, text: textOut };
 }
 

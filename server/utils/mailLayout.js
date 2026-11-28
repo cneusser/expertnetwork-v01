@@ -60,9 +60,17 @@ const SERIF = "Georgia,'Times New Roman',Times,serif";
  * damit es nur eine gibt: Wird das Logo ausgetauscht, ändern sich Seite
  * und Mail gemeinsam.
  */
+/*
+ * Der Rückfall auf die feste Adresse ist wichtig und nicht bloß Kosmetik:
+ * Ohne ihn stand im Bildverweis `/phalanx-logo.png` ohne Gastgeber. Im
+ * Browser einer Vorschau ist das ein leerer Rahmen, in einer Mail ein
+ * kaputtes Bild — ein Mailprogramm hat keine Seite, gegen die es einen
+ * relativen Pfad auflösen könnte. Genau so war der Kopf kaputt.
+ */
+const LOGO_HOST = 'https://experts.phalanx.de';
 const LOGO_URL = () => {
   const basis = process.env.APP_URL
-    || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '');
+    || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : LOGO_HOST);
   return `${basis}/phalanx-logo.png`;
 };
 const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
@@ -109,7 +117,39 @@ const vorschau = (text) => (text ? `
  * `vorschauText` ist optional, sollte aber gesetzt sein: Es ist die
  * billigste Verbesserung, die eine Mail haben kann.
  */
-function layout(inner, { vorschauText = null, fusszeile = null } = {}) {
+/**
+ * Der Aufruf zum Pflegen, als eigener Block über der Fußzeile.
+ *
+ * Das Netzwerk ist nur so viel wert wie die Aktualität der Profile. Ein
+ * Link in der Fußzeile zwischen drei anderen Links wird nicht geklickt;
+ * er steht dort, wo man Kleingedrucktes erwartet, und wird entsprechend
+ * gelesen. Deshalb bekommt das Pflegen eine eigene Fläche mit eigener
+ * Überschrift und einem Knopf in Navy, und die Fußzeile behält nur noch
+ * die Pflichtwege: abmelden, austragen, phalanx.de.
+ *
+ * Der Knopf steht am Ende, nicht am Anfang: Wer die Mail gelesen hat,
+ * weiß, warum er klicken soll. Oben wäre er eine Aufforderung ohne Grund.
+ */
+function profilAufruf(url) {
+  return `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+  style="margin:30px 0 4px;background:${PAPIER};border:1px solid ${LINIE};">
+  <tr>
+    <td style="padding:24px 24px 20px;" align="center">
+      <div style="font-family:${SERIF};font-size:19px;line-height:1.3;color:${NAVY};font-weight:700;">
+        Ist Ihr Profil noch aktuell?
+      </div>
+      <div style="font-family:${SANS};font-size:${GROESSE};line-height:1.45;color:${TEXT};padding:10px 0 4px;">
+        Verf&uuml;gbarkeit, Tagessatz, neue Mandate: Sie kommen ohne Anmeldung
+        direkt in Ihr Profil. Zwei Minuten gen&uuml;gen.
+      </div>
+      ${button(url, 'Profil jetzt pflegen', { zentriert: true })}
+    </td>
+  </tr>
+</table>`;
+}
+
+function layout(inner, { vorschauText = null, fusszeile = null, aktion = null } = {}) {
   return `<!DOCTYPE html>
 <html lang="de" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -135,8 +175,8 @@ ${vorschau(vorschauText)}
         <!-- Kopf: das Logo auf hellem Grund, ohne Zusatz, darunter die Goldlinie -->
         <tr>
           <td style="padding:30px 32px 0;">
-            <img src="${LOGO_URL()}" alt="Phalanx" width="150"
-              style="display:block;width:150px;max-width:150px;height:auto;border:0;outline:none;text-decoration:none;" />
+            <img src="${LOGO_URL()}" alt="Phalanx" width="140" height="116"
+              style="display:block;width:140px;max-width:140px;height:116px;border:0;outline:none;text-decoration:none;" />
           </td>
         </tr>
         <tr>
@@ -151,9 +191,9 @@ ${vorschau(vorschauText)}
 
         <tr>
           <td style="padding:26px 32px;font-family:${SANS};font-size:${GROESSE};
-            line-height:${ZEILE};color:${TEXT};text-align:justify;
-            -webkit-hyphens:auto;-moz-hyphens:auto;hyphens:auto;">
+            line-height:${ZEILE};color:${TEXT};text-align:left;">
             ${inner}
+            ${aktion || ''}
           </td>
         </tr>
 
@@ -190,9 +230,10 @@ ${vorschau(vorschauText)}
  * ein Empfänger in Outlook keinen Knopf, sondern einen blauen Satz, und
  * klickt entsprechend seltener.
  */
-function button(href, label) {
+function button(href, label, { zentriert = false } = {}) {
   return `
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"
+  ${zentriert ? 'align="center"' : ''} style="margin:18px ${zentriert ? 'auto' : '0'};">
   <tr>
     <td>
       <!--[if mso]>
@@ -233,4 +274,4 @@ const kasten = (inhalt) => `
   </tr>
 </table>`;
 
-module.exports = { layout, button, ueberschrift, kasten, LOGO_URL, NAVY, GOLD, PAPIER, TEXT, GRAU, LINIE, SERIF, SANS };
+module.exports = { layout, button, profilAufruf, ueberschrift, kasten, LOGO_URL, NAVY, GOLD, PAPIER, TEXT, GRAU, LINIE, SERIF, SANS };

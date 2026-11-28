@@ -2,6 +2,43 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.61.1 — Kopf repariert, linksbuendig, grosser Pflegeknopf
+
+Drei Korrekturen an der Mail aus v1.61.0, bevor sie hinausgeht.
+
+**Der Kopf war kaputt.** `LOGO_URL()` lieferte ohne gesetztes `APP_URL`
+den Pfad `/phalanx-logo.png` ohne Gastgeber. Ein Mailprogramm hat keine
+Seite, gegen die es einen relativen Pfad aufloesen koennte, also blieb an
+der Stelle ein leerer Rahmen. Jetzt faellt die Adresse auf
+`https://experts.phalanx.de` zurueck. Das Bild hat zusaetzlich eine feste
+Hoehe (140 mal 116), sonst springt der Kopf in Outlook, solange das Bild
+noch nicht geladen ist.
+
+**Linksbuendig statt Blocksatz.** Der Blocksatz hielt eine Fassung lang.
+In einer 600 Pixel breiten Spalte reisst er bei langen deutschen Woertern
+Loecher zwischen die Woerter, und `hyphens:auto` fing das nur in Apple
+Mail und neueren Gmail-Fassungen ab; Outlook trennt nicht. 12 Punkt und
+Zeilenabstand 1,15 bleiben.
+
+**Ein grosser Knopf zum Pflegen.** Das Netzwerk ist nur so viel wert wie
+die Aktualitaet der Profile, und ein Link in der Fusszeile zwischen drei
+anderen Links wird nicht geklickt. Deshalb steht ueber der Fusszeile jetzt
+ein eigener Block mit Ueberschrift ("Ist Ihr Profil noch aktuell?") und
+einem Knopf in Navy, VML-Fassung fuer Outlook inklusive. In der
+Textfassung steht derselbe Weg als Zeile.
+
+- Der Block erscheint nur, wenn die Mail nicht schon einen eigenen Knopf
+  hat. Zwei grosse Knoepfe nebeneinander heisst, dass der falsche
+  geklickt wird; eine Bestaetigungsmail hat einen Zweck, und der hat
+  Vorrang. Dann bleibt das Pflegen der Link in der Fusszeile.
+- Steht der Block, entfaellt "Profil pflegen" in der Fusszeile. Nicht
+  zweimal dasselbe in einer Mail.
+
+**Betreff.** "wo ich eure Hilfe brauche" ist jetzt "wo wir eure Hilfe
+brauchen". Phalanx sind mehr als einer.
+
+Fuenf neue Tests in `test/v161.test.js`, 544 Tests gruen.
+
 ## v1.61.0 — Mails sehen aus wie Phalanx, und man kann sie abbestellen
 
 Das Design-System aus v1.34.0 kam in der Oberflaeche an, in den Mails nie.

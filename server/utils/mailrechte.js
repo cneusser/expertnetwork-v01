@@ -59,11 +59,15 @@ async function links(db, expert) {
  * nicht findet, wird zur Spam-Meldung, und die kostet die Zustellbarkeit
  * für alle anderen mit.
  */
-function fusszeile(l, { SANS = 'Arial,sans-serif', GRAU = '#5a6472', GOLD = '#c9a96e' } = {}) {
+function fusszeile(l, { GRAU = '#5a6472', profilImBlock = false } = {}) {
   const stil = `color:${GRAU};text-decoration:underline;`;
-  const zeile1 = l ? `
+  // Steht der Pflegeknopf schon groß über der Fußzeile, wäre der Link
+  // hier eine zweite Aufforderung in derselben Mail. Dann nur die Wege,
+  // die sonst nirgends stehen.
+  const profil = profilImBlock ? '' : `
     <a href="${l.profil}" style="${stil}">Profil pflegen</a>
-    &nbsp;&middot;&nbsp;
+    &nbsp;&middot;&nbsp;`;
+  const zeile1 = l ? `${profil}
     <a href="${l.webseite}" style="${stil}">phalanx.de</a>
     &nbsp;&middot;&nbsp;
     <a href="${l.abmelden}" style="${stil}">Keine Rundmails mehr</a>

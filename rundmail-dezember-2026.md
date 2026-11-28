@@ -18,7 +18,7 @@ echten Empfängers und meldet, was auffällt.
 **Betreff:**
 
 ```
-Was sich geändert hat, und wo ich eure Hilfe brauche
+Was sich geändert hat, und wo wir eure Hilfe brauchen
 ```
 
 **Text:**

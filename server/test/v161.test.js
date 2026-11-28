@@ -103,8 +103,10 @@ test('Die Typografie folgt der Hausvorgabe', () => {
   const html = layout('<p>Text</p>');
   assert.match(html, /font-size:16px/, '12pt');
   assert.match(html, /line-height:1\.15/, 'Zeilenabstand 1,15');
-  assert.match(html, /text-align:justify/, 'Blocksatz');
-  assert.match(html, /hyphens:auto/, 'Trennung, sonst reißt der Blocksatz Löcher');
+  // v1.61.1: linksbündig statt Blocksatz. Der Blocksatz hielt eine
+  // Fassung lang und riss in 600 Pixeln Breite Löcher zwischen die
+  // Wörter, weil Outlook nicht trennt. Siehe den Test weiter unten.
+  assert.match(html, /text-align:left/, 'linksbündig');
 });
 
 test('Fließtext fließt, Blöcke behalten ihre Umbrüche', () => {
@@ -259,7 +261,7 @@ test('Der Dezembertext läuft sauber durch', () => {
     'Die erste.',
   ].join('\n');
 
-  const r = render({ subject: 'Was sich geändert hat, und wo ich eure Hilfe brauche', body_text: body },
+  const r = render({ subject: 'Was sich geändert hat, und wo wir eure Hilfe brauchen', body_text: body },
     { vorname: 'Gregor' });
 
   assert.strictEqual((r.html.match(/<h2/g) || []).length, 2);
@@ -268,4 +270,79 @@ test('Der Dezembertext läuft sauber durch', () => {
   assert.ok(!r.text.includes('##'));
   assert.ok(!r.html.includes('{{'));
   assert.ok(r.subject.length <= 70, `Betreff ${r.subject.length} Zeichen`);
+});
+
+/* ------------------- v1.61.1: Kopf, Satz, Pflegeknopf -------------------- */
+
+const LINKS = {
+  profil: 'https://experts.phalanx.de/mein-profil?k=K',
+  abmelden: 'https://experts.phalanx.de/abmelden?k=K',
+  loeschen: 'https://experts.phalanx.de/abmelden?k=K&loeschen=1',
+  webseite: 'https://phalanx.de',
+};
+
+test('Das Logo steht mit vollem Gastgeber im Bildverweis', () => {
+  /*
+   * Das war der kaputte Kopf: Ohne APP_URL stand dort /phalanx-logo.png.
+   * Ein Mailprogramm hat keine Seite, gegen die es einen relativen Pfad
+   * auflösen könnte, also blieb der Rahmen leer.
+   */
+  const alt = process.env.APP_URL; const altR = process.env.RAILWAY_PUBLIC_DOMAIN;
+  delete process.env.APP_URL; delete process.env.RAILWAY_PUBLIC_DOMAIN;
+  const html = layout('<p>x</p>');
+  if (alt) process.env.APP_URL = alt;
+  if (altR) process.env.RAILWAY_PUBLIC_DOMAIN = altR;
+
+  const m = html.match(/<img src="([^"]+)"/);
+  assert.ok(m, 'Bildverweis vorhanden');
+  assert.ok(m[1].startsWith('https://'), `relativer Pfad: ${m[1]}`);
+  assert.ok(html.includes('height="116"'), 'feste Höhe, sonst springt Outlook');
+});
+
+test('Der Text steht linksbündig, nicht im Blocksatz', () => {
+  /*
+   * Blocksatz war die kurzlebige Fassung: In 600 Pixeln Breite reißt er
+   * bei langen deutschen Wörtern Löcher, und Outlook trennt nicht.
+   */
+  const html = layout('<p>x</p>');
+  assert.ok(!html.includes('justify'), 'kein Blocksatz');
+  assert.ok(!html.includes('hyphens'), 'ohne Blocksatz auch keine Trennung nötig');
+  assert.ok(html.includes('font-size:16px'), '12pt bleibt');
+  assert.ok(html.includes('line-height:1.15'), 'Zeilenabstand bleibt');
+});
+
+test('Mit Links bekommt die Mail den großen Pflegeknopf', () => {
+  const r = render({ subject: 'Test', body_text: 'Hallo {{vorname}},\n\nNeuigkeiten.' },
+    { vorname: 'Gregor', mailLinks: LINKS });
+
+  assert.ok(r.html.includes('Profil jetzt pflegen'), 'Knopf im HTML');
+  assert.ok(r.html.includes('Ist Ihr Profil noch aktuell?'), 'eigene Überschrift');
+  assert.ok(r.html.includes('v:roundrect'), 'auch in Outlook ein Knopf, kein blauer Satz');
+  assert.ok(r.text.includes(LINKS.profil), 'und eine Zeile in der Textfassung');
+
+  // Nicht zweimal auffordern: Der Link in der Fußzeile entfällt dann.
+  assert.strictEqual((r.html.match(/>Profil pflegen</g) || []).length, 0);
+  assert.ok(r.html.includes('Keine Rundmails mehr'), 'Abmeldung bleibt');
+  assert.ok(r.html.includes(LINKS.webseite), 'phalanx.de bleibt');
+});
+
+test('Hat die Mail einen eigenen Knopf, tritt das Pflegen zurück', () => {
+  /*
+   * Zwei große Knöpfe nebeneinander heißt, dass der falsche geklickt
+   * wird. Eine Bestätigungsmail hat einen Zweck, und der hat Vorrang.
+   */
+  const r = render(
+    { subject: 'Bitte bestätigen', body_text: 'Hallo {{vorname}},\n\n{{link}}' },
+    { vorname: 'Gregor', link: 'https://experts.phalanx.de/bestaetigen?t=1', mailLinks: LINKS },
+  );
+  assert.ok(!r.html.includes('Profil jetzt pflegen'), 'kein zweiter großer Knopf');
+  assert.ok(r.html.includes('>Profil pflegen<'), 'dafür steht es in der Fußzeile');
+});
+
+test('Ohne Links bleibt die Mail wie bisher', () => {
+  // Systemmails ohne Empfängerbezug (Vorschau, Probe) dürfen nicht an
+  // einem fehlenden Schlüssel scheitern.
+  const r = render({ subject: 'Test', body_text: 'Hallo,\n\nText.' }, {});
+  assert.ok(!r.html.includes('Profil jetzt pflegen'));
+  assert.ok(r.html.includes('Phalanx GmbH'));
 });
