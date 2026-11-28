@@ -43,9 +43,14 @@ export default function ExpertProfil() {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [aendere, setAendere] = useState(null);
+  // v1.57.0: Projektreferenzen sind die dritte Gattung neben Karriere und
+  // Ausbildung. Eigener Abruf, weil sie auch die Prüfliste mitbringen.
+  const [refs, setRefs] = useState({ referenzen: [], vorschlaege: [] });
 
   const load = () => api.get('/api/experts/me').then(setData).catch((e) => setError(e.message));
-  useEffect(() => { load(); }, []);
+  const ladeRefs = () => api.get('/api/experts/me/referenzen')
+    .then(setRefs).catch(() => {});
+  useEffect(() => { load(); ladeRefs(); }, []);
 
   // Der Router springt nicht von allein zu einem Anker, und beim ersten Rendern
   // steht der Abschnitt noch gar nicht da. Deshalb erst nach den Daten suchen.
@@ -184,8 +189,133 @@ export default function ExpertProfil() {
         Kopfzeilen sagen jetzt, was drin ist, auch wenn der Abschnitt zu
         ist — sonst klappt man ihn nur wieder auf.
       */}
+      {/*
+        v1.57.0 — Projektreferenzen, die dritte Gattung.
+
+        Die Abgrenzung steht dabei, weil sie sonst niemand trifft: Ohne
+        einen Satz dazu landen Mandate mal hier und mal unter Karriere, und
+        dann sind beide Listen unbrauchbar. Klaiton macht es genauso, und
+        das ist der Grund, warum deren Daten sortierbar sind.
+      */}
+      <Abschnitt id="profil-referenzen"
+        titel={tr(lang, 'Projektreferenzen (Selbständigkeit)', 'Project references (self-employed)')}
+        dringend={refs.vorschlaege.length > 0}
+        zusammenfassung={[
+          refs.referenzen.length
+            ? `${refs.referenzen.length} ${tr(lang, 'Referenzen', 'references')}`
+            : tr(lang, 'noch keine', 'none yet'),
+          refs.vorschlaege.length
+            ? `${refs.vorschlaege.length} ${tr(lang, 'Vorschläge', 'suggestions')}`
+            : null,
+        ].filter(Boolean).join(' · ')}>
+      <div className="card">
+        <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+          {tr(lang,
+            'Hier gehören alle Mandate und Projekte aus deiner Selbständigkeit hinein. Festanstellungen trägst du unter Karriere ein, Abschlüsse unter Ausbildung. Diese Liste ist die, aus der wir Profilvorschläge bauen.',
+            'This is where all mandates and projects from your self-employment belong. Put employed positions under Career and degrees under Education. This list is what we build profile proposals from.')}
+        </p>
+
+        {/* Die Prüfliste: Was in der Karriereliste nach einem Mandat
+            aussieht. Vorgeschlagen, nicht verschoben — eine Automatik, die
+            bei dreien von vierzig danebenliegt, kostet mehr als sie spart. */}
+        {refs.vorschlaege.length > 0 && (
+          <div className="notice" style={{ marginBottom: 14 }}>
+            <strong>{tr(lang,
+              `${refs.vorschlaege.length} Einträge aus deiner Karriereliste sehen nach Mandaten aus.`,
+              `${refs.vorschlaege.length} entries in your career list look like mandates.`)}</strong>
+            <p style={{ fontSize: 13, margin: '4px 0 8px' }}>
+              {tr(lang, 'Stimmt das, verschieben wir sie hierher. Die Karrierestation bleibt erhalten.',
+                'If that is right, we move them here. The career entry stays.')}
+            </p>
+            {refs.vorschlaege.map((v) => (
+              <p key={v.career_step_id} style={{ fontSize: 13.5, padding: '4px 0' }}>
+                <strong>{v.titel}</strong>
+                {v.auftraggeber ? ` — ${v.auftraggeber}` : ''}
+                {v.von ? ` (${new Date(v.von).getFullYear()}${v.bis ? ` bis ${new Date(v.bis).getFullYear()}` : ''})` : ''}
+                <span className="muted" style={{ fontSize: 12 }}> · {v.grund}</span>{' '}
+                <button type="button" className="tab" style={{ padding: 0, color: 'var(--navy)' }}
+                  onClick={async () => {
+                    await api.post(`/api/experts/me/referenzen/uebernehmen/${v.career_step_id}`);
+                    ladeRefs(); load();
+                  }}>{tr(lang, 'Als Referenz übernehmen', 'Move to references')}</button>
+              </p>
+            ))}
+          </div>
+        )}
+
+        {refs.referenzen.map((r) => (
+          <p key={r.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--grey-200)', fontSize: 14 }}>
+            <strong>{r.titel}</strong>
+            {r.rolle && r.rolle !== r.titel ? ` — ${r.rolle}` : ''}
+            {r.branche ? <span className="tag" style={{ marginLeft: 6 }}>{r.branche}</span> : null}
+            {r.von && (
+              <span className="muted">
+                {' '}({new Date(r.von).getFullYear()}
+                {r.bis ? ` bis ${new Date(r.bis).getFullYear()}` : tr(lang, ', läuft', ', ongoing')})
+              </span>
+            )}
+            {r.ergebnis && <><br /><span className="muted" style={{ fontSize: 13 }}>{r.ergebnis}</span></>}
+            <button type="button" className="tab" style={{ padding: '0 0 0 10px', color: 'var(--danger)' }}
+              onClick={async () => {
+                const d = await api.del(`/api/experts/me/referenzen/${r.id}`);
+                if (d.zurueck_in_karriere) {
+                  window.alert(tr(lang, 'Entfernt. Der Eintrag steht wieder in der Karriereliste.',
+                    'Removed. The entry is back in your career list.'));
+                }
+                ladeRefs(); load();
+              }}>{tr(lang, 'Entfernen', 'Remove')}</button>
+          </p>
+        ))}
+
+        <form style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12 }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const fd = Object.fromEntries(new FormData(e.target));
+            for (const k of Object.keys(fd)) if (fd[k] === '') fd[k] = null;
+            try {
+              await api.post('/api/experts/me/referenzen', fd);
+              e.target.reset(); ladeRefs();
+            } catch (err) { window.alert(err.message); }
+          }}>
+          <div className="field" style={{ marginBottom: 0, flex: '1 1 240px' }}>
+            <label>{tr(lang, 'Titel des Projekts', 'Project title')} *</label>
+            <input name="titel" required placeholder={tr(lang, 'Carve-out von 12 Gesellschaften', 'Carve-out of 12 entities')} />
+          </div>
+          <div className="field" style={{ marginBottom: 0, minWidth: 150 }}>
+            <label>{tr(lang, 'Deine Rolle', 'Your role')}</label>
+            <input name="rolle" placeholder="Interim CRO" />
+          </div>
+          <div className="field" style={{ marginBottom: 0, minWidth: 140 }}>
+            <label>{tr(lang, 'Branche', 'Industry')}</label>
+            <input name="branche" placeholder={tr(lang, 'Maschinenbau', 'Mechanical engineering')} />
+          </div>
+          <div className="field" style={{ marginBottom: 0, width: 150 }}>
+            <label>{tr(lang, 'Von', 'From')}</label><input type="date" name="von" />
+          </div>
+          <div className="field" style={{ marginBottom: 0, width: 150 }}>
+            <label>{tr(lang, 'Bis', 'To')} <span className="muted">{tr(lang, 'leer = läuft', 'empty = ongoing')}</span></label>
+            <input type="date" name="bis" />
+          </div>
+          <div className="field" style={{ marginBottom: 0, flex: '1 1 260px' }}>
+            <label>{tr(lang, 'Ergebnis', 'Outcome')}</label>
+            <input name="ergebnis" placeholder={tr(lang, 'Was dabei herauskam', 'What came out of it')} />
+          </div>
+          <div className="field" style={{ marginBottom: 0, minWidth: 180 }}>
+            <label>{tr(lang, 'Auftraggeber, anonym', 'Client, anonymised')}</label>
+            <input name="auftraggeber_typ" placeholder={tr(lang, 'Maschinenbauer, 400 MA', 'Manufacturer, 400 staff')} />
+          </div>
+          <button className="btn" style={{ width: 'auto' }}>{tr(lang, 'Hinzufügen', 'Add')}</button>
+        </form>
+        <p className="muted" style={{ marginTop: 8, fontSize: 12 }}>
+          {tr(lang,
+            'Der anonyme Auftraggeber geht in Profilvorschläge an Kunden. Einen Klarnamen brauchen wir nicht und geben wir nie weiter.',
+            'The anonymised client is what appears in proposals. We do not need and never pass on a real client name.')}
+        </p>
+      </div>
+      </Abschnitt>
+
       <Abschnitt id="profil-stationen"
-        titel={tr(lang, 'Karrierestationen & Referenzprojekte', 'Career steps & reference projects')}
+        titel={tr(lang, 'Karriere (Festanstellungen)', 'Career (employed positions)')}
         zusammenfassung={career_steps.length
           ? `${career_steps.length} ${tr(lang, 'Einträge', 'entries')}`
           : tr(lang, 'noch keine', 'none yet')}

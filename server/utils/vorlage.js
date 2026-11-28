@@ -7,6 +7,7 @@
  * ist keine Unterlage, und bei einem Tagessatz wäre das ein echtes Problem.
  */
 const crypto = require('crypto');
+const projektreferenzen = require('./projektreferenzen');
 const { getLlmProvider } = require('../providers/llm');
 const { hole: holeKurzprofil, enthaeltKlardaten } = require('./kurzprofil');
 
@@ -201,6 +202,26 @@ function deckung(anforderungen, { skills = [], text = '' }) {
  * Alles wird hier eingefroren: Kurzprofil, Satz, Fitting. Danach ist die
  * Vorlage unabhängig davon, was sich im Profil ändert.
  */
+/**
+ * Welche Referenzen in den Vorschlag kommen, und in welcher Reihenfolge.
+ *
+ * Nicht einfach die jüngsten fünf: Eine Referenz, die eine Anforderung des
+ * Projekts trifft, gehört nach oben, auch wenn sie drei Jahre alt ist. Ein
+ * Kunde, der "Carve-out" ausgeschrieben hat, will den Carve-out sehen und
+ * nicht das ERP-Projekt von letztem Jahr.
+ */
+function referenzenFuerKunden(alle, anforderungen = []) {
+  const worte = anforderungen.flatMap((a) =>
+    String(a).toLowerCase().split(/[^a-zäöüß]+/).filter((w) => w.length > 4));
+
+  const bewertet = alle.map((r) => {
+    const text = `${r.titel || ''} ${r.rolle || ''} ${r.branche || ''} ${r.ergebnis || ''}`.toLowerCase();
+    return { r, treffer: worte.filter((w) => text.includes(w)).length };
+  });
+  bewertet.sort((a, b) => b.treffer - a.treffer); // stabil, also bleibt sonst die Zeitordnung
+  return projektreferenzen.fuerKunden(bewertet.map((b) => b.r), 5);
+}
+
 async function baue(db, {
   tenantId, projekt, expertIds, empfaenger = {}, aufschlag = null,
   anschreiben = null, gueltigTage = 30, benutzerId = null, mitModell = true,
@@ -265,6 +286,19 @@ async function baue(db, {
         rolle: e.berufsbezeichnung || null,
         schwerpunkte: skills.slice(0, 10),
         treffer, luecken,
+        /*
+         * v1.57.0 — Die Referenzen gehören in den Vorschlag.
+         *
+         * Ein Kunde entscheidet nicht nach Kompetenzschlagworten, sondern
+         * danach, ob jemand so etwas schon gemacht hat. Fünf Referenzen
+         * mit Branche, Zeitraum und Ergebnis beantworten das; eine Liste
+         * von Stichworten nicht.
+         *
+         * fuerKunden() lässt den Klarnamen des Auftraggebers und das
+         * Volumen weg. Beides kann einen Kunden identifizieren, der nie
+         * zugestimmt hat, in fremden Unterlagen aufzutauchen.
+         */
+        referenzen: referenzenFuerKunden(await projektreferenzen.liste(db, e.id), anforderungen),
         verfuegbarkeit: avail ? {
           status: avail.status,
           ab_datum: avail.ab_datum,
@@ -329,6 +363,10 @@ async function fuerEmpfaenger(db, vorlage) {
         schwerpunkte: j.schwerpunkte || [],
         treffer: j.treffer || [],
         luecken: j.luecken || [],
+        // v1.57.0: Was er schon gemacht hat. Steht hier so, wie es beim
+        // Bauen der Vorlage festgehalten wurde — ohne Klarnamen des
+        // damaligen Auftraggebers und ohne Volumen in Euro.
+        referenzen: j.referenzen || [],
         verfuegbarkeit: j.verfuegbarkeit || null,
         // Nur der Verkaufssatz. Was der Experte nimmt, geht den Empfänger nichts an.
         tagessatz_cent: p.satz_kunde_cent,

@@ -1324,9 +1324,13 @@ async function laeuftGerade(expertId, tenantId) {
 }
 
 async function detail(req, res, expert) {
-  const [educations, careerSteps] = await Promise.all([
+  const [educations, careerSteps, referenzen, refVorschlaege] = await Promise.all([
     db('educations').where({ expert_id: expert.id }).orderBy('id'),
     db('career_steps').where({ expert_id: expert.id }).orderBy('id'),
+    // v1.57.0: Die dritte Gattung. Ein Mandat ist weder Anstellung noch
+    // Ausbildung, und für einen Interim-Manager ist es das Verkaufsargument.
+    require('../utils/projektreferenzen').liste(db, expert.id),
+    require('../utils/projektreferenzen').vorschlaege(db, expert.id),
   ]);
   const watch = await db('watchlist').where({ user_id: req.user.id, expert_id: expert.id }).first();
   // v1.24.2: Zustand des Logins sichtbar machen. Ohne das sieht man von außen
@@ -1379,6 +1383,8 @@ async function detail(req, res, expert) {
     laeuft: await laeuftGerade(expert.id, req.user.tenantId),
     educations,
     career_steps: careerSteps,
+    projektreferenzen: referenzen,
+    referenz_vorschlaege: refVorschlaege,
     watch: watch ? { notiz: watch.notiz } : null,
     blocked: Boolean(block),
     skills,
@@ -1898,6 +1904,149 @@ router.delete('/me/career-steps/:sid(\\d+)', async (req, res) => {
   if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
   await db('career_steps').where({ id: Number(req.params.sid), expert_id: expert.id }).delete();
   res.json({ ok: true });
+});
+
+/* ===================== v1.57.0 Projektreferenzen ========================= */
+
+const refs = require('../utils/projektreferenzen');
+
+const referenzSchema = z.object({
+  titel: z.string().min(2).max(250),
+  rolle: z.string().max(150).nullable().optional(),
+  branche: z.string().max(120).nullable().optional(),
+  auftraggeber_typ: z.string().max(150).nullable().optional(),
+  auftraggeber: z.string().max(200).nullable().optional(),
+  von: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  bis: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  ergebnis: z.string().max(2000).nullable().optional(),
+  volumen_cent: z.number().int().min(0).max(100000000000).nullable().optional(),
+});
+
+/** Die eigenen Referenzen (Experte). */
+router.get('/me/referenzen', async (req, res) => {
+  const expert = await ownExpert(req);
+  if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
+  res.json({
+    referenzen: await refs.liste(db, expert.id),
+    // Die Prüfliste kommt gleich mit: Wer seine Referenzen ansieht, ist
+    // in der Stimmung, auch die übrigen einzuordnen.
+    vorschlaege: await refs.vorschlaege(db, expert.id),
+  });
+});
+
+router.post('/me/referenzen', async (req, res) => {
+  const expert = await ownExpert(req);
+  if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
+  const parsed = referenzSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+
+  // Ein Ende vor dem Anfang ist ein Tippfehler, kein Datensatz.
+  const { von, bis } = parsed.data;
+  if (von && bis && bis < von) {
+    return res.status(400).json({ error: 'Das Ende liegt vor dem Anfang.' });
+  }
+
+  const [row] = await db('projektreferenzen').insert({
+    ...parsed.data, tenant_id: expert.tenant_id, expert_id: expert.id,
+  }).returning('*');
+  await req.audit({ action: 'referenz.add', resource: 'experts', resourceId: expert.id, newValue: { titel: row.titel } });
+  res.locals.auditLogged = true;
+  res.status(201).json({ ok: true, referenz: row });
+});
+
+router.put('/me/referenzen/:rid(\\d+)', async (req, res) => {
+  const expert = await ownExpert(req);
+  if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
+  const parsed = referenzSchema.partial().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+
+  const vorhanden = await db('projektreferenzen')
+    .where({ id: Number(req.params.rid), expert_id: expert.id }).first();
+  if (!vorhanden) return res.status(404).json({ error: 'Referenz nicht gefunden' });
+
+  const von = parsed.data.von !== undefined ? parsed.data.von : vorhanden.von;
+  const bis = parsed.data.bis !== undefined ? parsed.data.bis : vorhanden.bis;
+  if (von && bis && new Date(bis) < new Date(von)) {
+    return res.status(400).json({ error: 'Das Ende liegt vor dem Anfang.' });
+  }
+
+  await db('projektreferenzen').where({ id: vorhanden.id })
+    .update({ ...parsed.data, updated_at: new Date() });
+  res.json({ ok: true });
+});
+
+router.delete('/me/referenzen/:rid(\\d+)', async (req, res) => {
+  const expert = await ownExpert(req);
+  if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
+  const ref = await db('projektreferenzen')
+    .where({ id: Number(req.params.rid), expert_id: expert.id }).first();
+  if (!ref) return res.status(404).json({ error: 'Referenz nicht gefunden' });
+
+  // Kam sie aus einer Karrierestation, wird die Markierung dort gelöst —
+  // sonst verschwindet der Eintrag aus beiden Listen und ist weg.
+  if (ref.aus_career_step) {
+    await db('career_steps').where({ id: ref.aus_career_step })
+      .update({ als_referenz_uebernommen_am: null });
+  }
+  await db('projektreferenzen').where({ id: ref.id }).delete();
+  res.json({ ok: true, zurueck_in_karriere: Boolean(ref.aus_career_step) });
+});
+
+/** Eine vorgeschlagene Karrierestation als Referenz übernehmen. */
+router.post('/me/referenzen/uebernehmen/:sid(\\d+)', async (req, res) => {
+  const expert = await ownExpert(req);
+  if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
+  const r = await refs.uebernehmen(db, {
+    expertId: expert.id, tenantId: expert.tenant_id,
+    careerStepId: Number(req.params.sid), felder: req.body || {},
+  });
+  if (!r.ok) {
+    const texte = { nicht_gefunden: [404, 'Station nicht gefunden'], schon_uebernommen: [409, 'Diese Station ist bereits übernommen.'] };
+    const [code, text] = texte[r.grund] || [400, 'Übernahme nicht möglich'];
+    return res.status(code).json({ error: text });
+  }
+  await req.audit({ action: 'referenz.uebernommen', resource: 'experts', resourceId: expert.id, newValue: { titel: r.referenz.titel } });
+  res.locals.auditLogged = true;
+  res.status(201).json({ ok: true, referenz: r.referenz });
+});
+
+/* --- Dieselben Wege für die Verwaltung, an einer fremden Akte --- */
+
+router.get('/:id(\\d+)/referenzen', requireRole('admin'), async (req, res) => {
+  const expert = await db('experts').where({ id: req.params.id, tenant_id: req.user.tenantId }).first();
+  if (!expert) return res.status(404).json({ error: 'Experte nicht gefunden' });
+  res.json({
+    referenzen: await refs.liste(db, expert.id),
+    vorschlaege: await refs.vorschlaege(db, expert.id),
+  });
+});
+
+router.post('/:id(\\d+)/referenzen', requireRole('admin'), async (req, res) => {
+  const expert = await db('experts').where({ id: req.params.id, tenant_id: req.user.tenantId }).first();
+  if (!expert) return res.status(404).json({ error: 'Experte nicht gefunden' });
+  const parsed = referenzSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  const [row] = await db('projektreferenzen').insert({
+    ...parsed.data, tenant_id: expert.tenant_id, expert_id: expert.id,
+  }).returning('*');
+  await req.audit({ action: 'referenz.add', resource: 'experts', resourceId: expert.id, newValue: { titel: row.titel, durch: 'admin' } });
+  res.locals.auditLogged = true;
+  res.status(201).json({ ok: true, referenz: row });
+});
+
+router.post('/:id(\\d+)/referenzen/uebernehmen/:sid(\\d+)', requireRole('admin'), async (req, res) => {
+  const expert = await db('experts').where({ id: req.params.id, tenant_id: req.user.tenantId }).first();
+  if (!expert) return res.status(404).json({ error: 'Experte nicht gefunden' });
+  const r = await refs.uebernehmen(db, {
+    expertId: expert.id, tenantId: expert.tenant_id,
+    careerStepId: Number(req.params.sid), felder: req.body || {},
+  });
+  if (!r.ok) {
+    const texte = { nicht_gefunden: [404, 'Station nicht gefunden'], schon_uebernommen: [409, 'Diese Station ist bereits übernommen.'] };
+    const [code, text] = texte[r.grund] || [400, 'Übernahme nicht möglich'];
+    return res.status(code).json({ error: text });
+  }
+  res.status(201).json({ ok: true, referenz: r.referenz });
 });
 
 /** Merkliste (Admin): setzen/aktualisieren/entfernen mit privater Notiz. */

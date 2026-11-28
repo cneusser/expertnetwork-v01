@@ -2,6 +2,41 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.57.0 — Ein Mandat ist weder Anstellung noch Ausbildung
+
+Bis hierher gab es zwei Gattungen: `career_steps` fuer den Werdegang und
+`educations` fuer Abschluesse. Ein Interim-Mandat passte in keine von beiden
+und landete zwischen den Festanstellungen. Damit fehlte genau das, was einen
+Interim-Manager verkauft: Branche, Rolle im Projekt, Ergebnis, Zeitraum.
+
+Zweite Etappe aus dem Klaiton-Vergleich. Dort heisst die dritte Gattung
+"Projektreferenzen" und ist die laengste Liste im Profil, und das ist kein
+Zufall: Wer seit zwanzig Jahren selbstaendig ist, hat zwei Anstellungen und
+vierzig Mandate.
+
+- Migration 0048: eigene Tabelle mit Titel, Rolle, Branche, Zeitraum,
+  Ergebnis, Volumen. Der Zeitraum sind zwei Datumsfelder, kein Freitext —
+  sonst laesst sich nicht sortieren und nicht rechnen.
+- Der Auftraggeber steht zweimal da: anonym ("Maschinenbauer, 400 MA") fuer
+  den Profilvorschlag, als Klarname nur fuer dich. Der Klarname geht nie
+  nach aussen; der damalige Auftraggeber hat dem nie zugestimmt.
+- Eine Pruefliste schlaegt vor, welche Karrierestationen in Wahrheit Mandate
+  sind, erkannt an der Rolle und nicht an der Firma. "Interims CFO" ja,
+  "Buchhalter bei der FATH Interim GmbH" nein, "Praktikant Interim
+  Management" auch nein.
+- Uebernommen wird auf Klick, nie automatisch, und die Karrierestation
+  bleibt stehen. Wer sich vertut, kommt zurueck.
+- Referenzen fliessen ins Kurzprofil und in den Profilvorschlag. Dort
+  stehen die, die zu den Anforderungen des Projekts passen, oben — ein
+  Kunde, der "Carve-out" ausgeschrieben hat, will den Carve-out sehen und
+  nicht das ERP-Projekt von letztem Jahr.
+- `jahreInBranche()` rechnet Branchenerfahrung aus den Referenzen. Das ist
+  die Vorarbeit fuer die Skill-Skala mit Ankern in v1.58.0.
+
+Die Abgrenzung steht als Satz ueber den drei Abschnitten, weil sie sonst
+niemand trifft: Ohne ihn landen Mandate mal hier und mal dort, und dann sind
+beide Listen unbrauchbar.
+
 ## v1.56.0 — Abschnitte, die sich schliessen lassen
 
 Die Seiten sind ueber fuenfzig Versionen gewachsen, und jede hat etwas

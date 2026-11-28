@@ -85,10 +85,22 @@ async function quelle(db, expert) {
     .where('expert_id', expert.id).select('skills.name', 'skills.kategorie');
   const stationen = await db('career_steps').where({ expert_id: expert.id }).orderBy('id');
   const ausbildung = await db('educations').where({ expert_id: expert.id }).orderBy('id');
+  // v1.57.0: Referenzen zuerst. Wer seit zwanzig Jahren selbständig ist,
+  // hat zwei Anstellungen und vierzig Mandate — und die Mandate sind das,
+  // wonach ein Kunde fragt.
+  const referenzen = await require('./projektreferenzen').liste(db, expert.id);
 
   const zeilen = [];
   if (expert.berufsbezeichnung) zeilen.push(`Rolle: ${expert.berufsbezeichnung}`);
   if (expert.kurzprofil) zeilen.push(`Kurzprofil: ${expert.kurzprofil}`);
+  if (referenzen.length) {
+    const { jahresSpanne } = require('./projektreferenzen');
+    zeilen.push('Projektreferenzen (die jüngsten zuerst):');
+    for (const r of referenzen.slice(0, 12)) {
+      zeilen.push(`- ${[r.titel, r.rolle, r.branche, jahresSpanne(r), r.ergebnis]
+        .filter(Boolean).join(', ')}`);
+    }
+  }
   if (stationen.length) {
     zeilen.push('Stationen:');
     for (const s of stationen) {
@@ -101,7 +113,7 @@ async function quelle(db, expert) {
   }
   if (skills.length) zeilen.push(`Kompetenzen: ${skills.map((s) => s.name).join(', ')}`);
 
-  return { text: zeilen.join('\n'), skills, stationen };
+  return { text: zeilen.join('\n'), skills, stationen, referenzen };
 }
 
 /**
