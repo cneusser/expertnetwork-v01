@@ -168,6 +168,18 @@ async function start() {
   const { laufAlleMandanten: zeitenLauf } = require('./sync/phalanxzeiten');
   registerJob('phalanx-zeiten', zeitenLauf);
   startScheduler();
+  /*
+   * v1.61.2 — Sagen, wohin die Links zeigen.
+   *
+   * Steht weder APP_URL noch RAILWAY_PUBLIC_DOMAIN, rät die Anwendung.
+   * Das Raten ist im Betrieb richtig geraten, aber eine Rundmail, deren
+   * Abmeldelinks ins Leere zeigen, lässt sich nicht zurückholen. Also
+   * steht die Adresse beim Start im Protokoll, und wenn sie geraten ist,
+   * steht es dabei.
+   */
+  const { appUrl, geraten } = require('./utils/appUrl');
+  console.log(`Links in Mails zeigen auf ${appUrl()}${geraten() ? ' (geraten, APP_URL nicht gesetzt)' : ''}`);
+
   app.listen(PORT, () => console.log(`Phalanx Expert Network Server auf Port ${PORT}`));
 }
 

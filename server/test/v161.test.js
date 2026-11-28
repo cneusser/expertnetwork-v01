@@ -288,8 +288,13 @@ test('Das Logo steht mit vollem Gastgeber im Bildverweis', () => {
    * auflösen könnte, also blieb der Rahmen leer.
    */
   const alt = process.env.APP_URL; const altR = process.env.RAILWAY_PUBLIC_DOMAIN;
+  const altN = process.env.NODE_ENV;
   delete process.env.APP_URL; delete process.env.RAILWAY_PUBLIC_DOMAIN;
+  // Im Betrieb, denn nur dort ist der geratene Rückfall die echte
+  // Adresse. Auf dem Entwicklungsrechner soll er weiter localhost sein.
+  process.env.NODE_ENV = 'production';
   const html = layout('<p>x</p>');
+  process.env.NODE_ENV = altN;
   if (alt) process.env.APP_URL = alt;
   if (altR) process.env.RAILWAY_PUBLIC_DOMAIN = altR;
 
@@ -345,4 +350,51 @@ test('Ohne Links bleibt die Mail wie bisher', () => {
   const r = render({ subject: 'Test', body_text: 'Hallo,\n\nText.' }, {});
   assert.ok(!r.html.includes('Profil jetzt pflegen'));
   assert.ok(r.html.includes('Phalanx GmbH'));
+});
+
+/* ------------- v1.61.2: Wohin zeigen die Links eigentlich? --------------- */
+
+test('Im Betrieb wird nicht auf localhost geraten', () => {
+  /*
+   * Der teuerste Fehler, den diese Mail machen kann: Steht weder
+   * APP_URL noch RAILWAY_PUBLIC_DOMAIN, zeigten Abmelde- und
+   * Profillinks auf http://localhost:5173 — bei jedem Empfänger auf
+   * dessen eigenen Rechner. Niemand merkt es beim Schreiben.
+   */
+  const { appUrl, geraten } = require('../utils/appUrl');
+  const sichern = {
+    APP_URL: process.env.APP_URL,
+    RAILWAY_PUBLIC_DOMAIN: process.env.RAILWAY_PUBLIC_DOMAIN,
+    NODE_ENV: process.env.NODE_ENV,
+  };
+  delete process.env.APP_URL; delete process.env.RAILWAY_PUBLIC_DOMAIN;
+
+  process.env.NODE_ENV = 'production';
+  assert.strictEqual(appUrl(), 'https://experts.phalanx.de');
+  assert.strictEqual(geraten(), true, 'und es sagt, dass es rät');
+
+  process.env.NODE_ENV = 'test';
+  assert.strictEqual(appUrl(), 'http://localhost:5173', 'auf dem eigenen Rechner weiter lokal');
+
+  process.env.APP_URL = 'https://beispiel.de/';
+  assert.strictEqual(appUrl(), 'https://beispiel.de', 'Schrägstrich am Ende weg, sonst doppelt im Link');
+  assert.strictEqual(geraten(), false);
+
+  for (const [k, v] of Object.entries(sichern)) {
+    if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
+
+test('Alle Mailwege benutzen dieselbe Adresse', () => {
+  // Die Regel stand in sieben Dateien abgeschrieben. Eine davon zu
+  // ändern und die anderen zu vergessen war nur eine Frage der Zeit.
+  const sichern = process.env.APP_URL;
+  process.env.APP_URL = 'https://probe.phalanx.de';
+
+  const { LOGO_URL } = require('../utils/mailLayout');
+  const { APP_URL } = require('../utils/mailrechte');
+  assert.strictEqual(LOGO_URL(), 'https://probe.phalanx.de/phalanx-logo.png');
+  assert.strictEqual(APP_URL(), 'https://probe.phalanx.de');
+
+  if (sichern === undefined) delete process.env.APP_URL; else process.env.APP_URL = sichern;
 });

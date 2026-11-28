@@ -2,6 +2,34 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.61.2 — Die Adresse der Anwendung steht an einer Stelle
+
+Aufgefallen an einem leeren Bildrahmen in der Mailvorschau, und dahinter
+lag etwas Groesseres.
+
+Die Regel, unter welcher Adresse die Anwendung erreichbar ist, stand in
+sieben Dateien abgeschrieben, jedes Mal mit demselben Rueckfall auf
+`http://localhost:5173`. Auf dem Entwicklungsrechner ist das richtig. Im
+Betrieb ohne gesetztes `APP_URL` und ohne `RAILWAY_PUBLIC_DOMAIN` heisst
+es: Der Abmeldelink einer Rundmail an hunderte Empfaenger zeigt auf
+deren eigenen Rechner. Niemand merkt es beim Schreiben, alle merken es
+nach dem Versand, und zurueckholen laesst sich nichts.
+
+- Neue Datei `utils/appUrl.js`. Der Rueckfall haengt jetzt an `NODE_ENV`:
+  im Betrieb `https://experts.phalanx.de`, sonst der Entwicklungsserver.
+  Ein Schraegstrich am Ende von `APP_URL` wird abgeschnitten, sonst steht
+  er doppelt im Link.
+- Umgestellt: `mailLayout`, `mailrechte`, `matchAlert`, `providers/mail/
+  templates`, der Einladungszyklus in `jobs/index.js`. Die
+  LinkedIn-Weiterleitung bleibt, wo sie ist; sie hat ihren eigenen Port
+  und nichts mit Mails zu tun.
+- Beim Start steht im Protokoll, wohin die Links zeigen, und ob die
+  Adresse geraten ist.
+- Die Rundmailvorschau warnt, wenn geraten wird. Das ist die letzte
+  Stelle vor der Freigabe, an der es noch jemand sieht.
+
+Zwei neue Tests, 546 Tests gruen.
+
 ## v1.61.1 — Kopf repariert, linksbuendig, grosser Pflegeknopf
 
 Drei Korrekturen an der Mail aus v1.61.0, bevor sie hinausgeht.

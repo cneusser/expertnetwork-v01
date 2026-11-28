@@ -273,6 +273,21 @@ function pruefeText(betreff, body) {
       + 'für Überschriften "## " am Zeilenanfang benutzen.');
   }
 
+  /*
+   * v1.61.2 — Zeigen die Links überhaupt irgendwohin?
+   *
+   * Ist weder APP_URL noch die Railway-Domain gesetzt, rät die Anwendung
+   * die eigene Adresse. Auf dem Entwicklungsrechner rät sie localhost,
+   * und dann gehen Abmelde- und Profillinks an hunderte Empfänger ins
+   * Leere. Das fällt beim Lesen der Vorschau nicht auf, weil die Links
+   * dort anklickbar aussehen wie immer.
+   */
+  const { geraten, appUrl } = require('../utils/appUrl');
+  if (geraten()) {
+    raus.push(`Die Adresse der Anwendung ist nicht gesetzt, geraten wird ${appUrl()}. `
+      + 'Alle Links in dieser Mail zeigen dorthin. Bitte APP_URL setzen, bevor das rausgeht.');
+  }
+
   if (!betreff) raus.push('Kein Betreff.');
   else if (betreff.length > 70) {
     raus.push(`Der Betreff hat ${betreff.length} Zeichen. Auf dem Handy sind nach etwa 40 Schluss.`);

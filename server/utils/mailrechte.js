@@ -20,8 +20,7 @@ const crypto = require('crypto');
 const PHALANX_WEB = 'https://phalanx.de';
 
 /** Die Basis für Links, dieselbe Regel wie in den Mailvorlagen. */
-const APP_URL = () => process.env.APP_URL
-  || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173');
+const { appUrl: APP_URL } = require('./appUrl');
 
 /**
  * Den Schlüssel holen und notfalls anlegen.

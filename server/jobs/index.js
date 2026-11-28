@@ -153,8 +153,7 @@ const ZYKLEN = { neu: [7, 21], bestand: [7] };
 async function runInviteLifecycle() {
   const { getTemplate, render } = require('../utils/mailTemplates');
   const { deleteExpertCascade } = require('../utils/expertDeletion');
-  const APP_URL = process.env.APP_URL ||
-    (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173');
+  const APP_URL = require('../utils/appUrl').appUrl();
 
   // v1.32.0: Kontakte aus dem Phalanx-OS-Pool nimmt dieser Zyklus aus. Er
   // loescht Profile nach Ablauf, und das CRM kennt den Datensatz als fuehrende
@@ -216,8 +215,7 @@ async function runInviteLifecycle() {
 async function runProviderDigest({ force = false } = {}) {
   if (!force && new Date().getDay() !== 1) return { uebersprungen: 'nicht Montag' };
   const { getTemplate, render } = require('../utils/mailTemplates');
-  const APP_URL = process.env.APP_URL ||
-    (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173');
+  const APP_URL = require('../utils/appUrl').appUrl();
 
   const basis = await db('experts').where({ status: 'freigegeben', provider_optin: true });
   const karte = async (e) => {
@@ -278,8 +276,7 @@ async function runProviderDigest({ force = false } = {}) {
  */
 async function runProfilCheck({ tage = 90, maxProLauf = 50 } = {}) {
   const { getTemplate, render } = require('../utils/mailTemplates');
-  const APP_URL = process.env.APP_URL ||
-    (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173');
+  const APP_URL = require('../utils/appUrl').appUrl();
   const kandidaten = await db('experts')
     .whereIn('status', ['freigegeben', 'registriert'])
     .whereNot('status', VORREG)

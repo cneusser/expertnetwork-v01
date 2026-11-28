@@ -11,9 +11,9 @@ const { freshness } = require('./freshness');
 const { getMailProvider } = require('../providers/mail');
 const { getTemplate, render } = require('./mailTemplates');
 
-const APP_URL = () =>
-  process.env.APP_URL ||
-  (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : 'http://localhost:5173');
+// v1.61.2: Die Regel steht in utils/appUrl.js. Der alte Rueckfall auf
+// localhost war im Betrieb eine Falle, siehe dort.
+const { appUrl: APP_URL } = require('./appUrl');
 
 async function sendProjectMatchAlerts(project) {
   const minScore = Number(process.env.MATCH_ALERT_MIN) || 60;

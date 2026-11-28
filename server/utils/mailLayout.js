@@ -67,12 +67,8 @@ const SERIF = "Georgia,'Times New Roman',Times,serif";
  * kaputtes Bild — ein Mailprogramm hat keine Seite, gegen die es einen
  * relativen Pfad auflösen könnte. Genau so war der Kopf kaputt.
  */
-const LOGO_HOST = 'https://experts.phalanx.de';
-const LOGO_URL = () => {
-  const basis = process.env.APP_URL
-    || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : LOGO_HOST);
-  return `${basis}/phalanx-logo.png`;
-};
+const { appUrl } = require('./appUrl');
+const LOGO_URL = () => `${appUrl()}/phalanx-logo.png`;
 const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
 
 /*
