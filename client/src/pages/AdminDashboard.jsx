@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  Users, CalendarClock, Euro, Search, FolderKanban, Mail, UserPlus, PencilLine, Activity, MailX,
+  Users, CalendarClock, Euro, Search, FolderKanban, Mail, UserPlus, PencilLine,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/Layout';
+import Abschnitt from '../components/Abschnitt';
 import { api } from '../api/client';
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('de-DE') : '—');
@@ -97,7 +98,23 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/*
+        v1.56.0 — Was sich bewegt hat, in einem Abschnitt.
+
+        Die drei Karten sind Hintergrundwissen: angenehm zu sehen, aber
+        selten der Grund, warum man das Dashboard öffnet. Sie standen
+        bisher über allem, was zu tun ist. Jetzt stehen sie da, wo man sie
+        aufklappt, wenn man sie will — und die Kopfzeile verrät, ob sich
+        überhaupt etwas getan hat.
+      */}
       {akt && (
+      <Abschnitt id="dash-aktivitaet" titel="Was sich getan hat"
+        standardOffen={false}
+        zusammenfassung={[
+          akt.neu.length ? `${akt.neu.length} neu` : null,
+          akt.verfuegbar.length ? `${akt.verfuegbar.length} Verfügbarkeit` : null,
+          akt.profil.length ? `${akt.profil.length} Profil` : null,
+        ].filter(Boolean).join(' · ') || 'nichts Neues'}>
         <div className="aktivitaet">
           <div className="card">
             <h3><UserPlus size={17} /> Neu dazugekommen</h3>
@@ -144,21 +161,47 @@ export default function AdminDashboard() {
             )}
           </div>
         </div>
+      </Abschnitt>
       )}
 
       {/* v1.49.0: Wem noch abzusagen ist. Steht oben, weil es mit jedem Tag
-          unangenehmer wird und sonst niemand daran denkt. */}
-      <OffeneAbsagen liste={absagen} neuLaden={() => {
-        ladeAbsagen().then(setAbsagen).catch(() => {});
-      }} />
+          unangenehmer wird und sonst niemand daran denkt.
+
+          v1.56.0: Als Abschnitt, aber als dringender — eine offene Absage
+          klappt sich selbst auf. Wer sie wegklickt, bekommt sie beim
+          nächsten Mal wieder zu sehen, sobald eine neue dazukommt. */}
+      {absagen?.length > 0 && (
+        <Abschnitt id="dash-absagen" titel="Absagen, die noch rausmüssen"
+          dringend={absagen.some((a) => (a.wartet_tage || 0) >= 2)}
+          zusammenfassung={(() => {
+            const aelteste = Math.max(...absagen.map((a) => a.wartet_tage || 0));
+            return aelteste >= 1
+              ? `${absagen.length} offen · älteste seit ${aelteste} ${aelteste === 1 ? 'Tag' : 'Tagen'}`
+              : `${absagen.length} offen`;
+          })()}>
+          <OffeneAbsagen liste={absagen} neuLaden={() => {
+            ladeAbsagen().then(setAbsagen).catch(() => {});
+          }} />
+        </Abschnitt>
+      )}
 
       {/* v1.45.0: Wer steckt gerade wo. Die Pipeline zeigt ein Projekt mit
           seinen Kandidaten, hier ist es umgekehrt: ein Mensch und seine
           laufenden Projekte. Das ist die Frage, die man sich stellt, wenn
           jemand anruft. */}
-      <WoStehenSie daten={wo} />
+      <Abschnitt id="dash-wostehen" titel="Wer steckt gerade wo"
+        dringend={(wo?.zahlen?.dringend || 0) > 0}
+        zusammenfassung={wo?.personen?.length
+          ? [`${wo.personen.length} ${wo.personen.length === 1 ? 'Person' : 'Personen'}`,
+            wo.zahlen.dringend ? `${wo.zahlen.dringend} liegt liegen` : null].filter(Boolean).join(' · ')
+          : 'niemand in einem Projekt'}>
+        <WoStehenSie daten={wo} />
+      </Abschnitt>
 
-      <h2 className="abschnitt">Module</h2>
+      {/* Die Modulübersicht ist Nachschlagewerk, kein Arbeitsmittel.
+          Standardmäßig zu: Wer die Navigation kennt, braucht sie nie. */}
+      <Abschnitt id="dash-module" titel="Module" standardOffen={false}
+        zusammenfassung={`${modules.length} Bereiche`}>
       <div className="card-grid">
         {modules.map(({ icon: Icon, title, desc, sprint, link }) => (
           <div className="card" key={title}>
@@ -169,6 +212,7 @@ export default function AdminDashboard() {
           </div>
         ))}
       </div>
+      </Abschnitt>
     </Layout>
   );
 }
@@ -205,14 +249,12 @@ function WoStehenSie({ daten }) {
 
   const { personen, zahlen } = daten;
   if (!personen.length) {
+    // v1.56.0: Die Überschrift trägt der Abschnitt, hier bleibt der Satz.
     return (
-      <>
-        <h2 className="abschnitt">Wer steckt gerade wo</h2>
-        <p className="muted">
-          Gerade läuft niemand in einem Projekt. Sobald du Kandidaten in eine Pipeline nimmst,
-          stehen sie hier mit ihrem Stand.
-        </p>
-      </>
+      <p className="muted">
+        Gerade läuft niemand in einem Projekt. Sobald du Kandidaten in eine Pipeline nimmst,
+        stehen sie hier mit ihrem Stand.
+      </p>
     );
   }
 
@@ -220,10 +262,6 @@ function WoStehenSie({ daten }) {
 
   return (
     <>
-      <h2 className="abschnitt">
-        <Activity size={18} style={{ verticalAlign: '-3px' }} /> Wer steckt gerade wo
-      </h2>
-
       <div className="kpi-row" style={{ marginBottom: 16 }}>
         <div className="kpi"><div className="num">{zahlen.wartet_auf_antwort}</div><div className="lbl">warten auf Antwort</div></div>
         <div className="kpi"><div className="num">{zahlen.hat_zugesagt}</div><div className="lbl">haben zugesagt</div></div>
@@ -384,13 +422,11 @@ function OffeneAbsagen({ liste, neuLaden }) {
     finally { setBusy(null); }
   };
 
+  // v1.56.0: Kein eigener Rahmen mehr — Überschrift und Hervorhebung
+  // kommen vom Abschnitt, der diesen Block hält.
   return (
-    <div className="notice" style={{ marginBottom: 26 }}>
-      <strong>
-        <MailX size={16} style={{ verticalAlign: '-3px' }} />{' '}
-        {liste.length === 1 ? 'Eine Absage wartet' : `${liste.length} Absagen warten`} auf dich.
-      </strong>
-      <p style={{ fontSize: 13, margin: '4px 0 8px' }}>
+    <div style={{ marginBottom: 8 }}>
+      <p style={{ fontSize: 13, margin: '0 0 8px' }}>
         Diese Kandidaten stehen auf abgelehnt und wissen es noch nicht. Bis die
         Absage raus ist, zeigt ihre Projektliste „In Prüfung“ — niemand erfährt
         seine Absage aus einer Tabelle.

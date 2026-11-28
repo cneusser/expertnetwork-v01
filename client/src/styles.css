@@ -715,3 +715,72 @@ a:hover { text-decoration: underline; }
   width: fit-content;
 }
 .auth-card > .pxl-logo-stapel + .pxl-kicker { text-align: center; }
+
+/* ============================================================
+   v1.56.0 — Abschnitte, die sich schließen lassen
+   ============================================================
+   Die Kopfzeile ist ein Knopf, kein Text mit einem Pfeil daneben:
+   Wer auf die Überschrift zielt, trifft auch. Das klingt nach einer
+   Kleinigkeit, aber ein Pfeil von 17 Pixeln ist auf einem Laptop-
+   Trackpad ein Ärgernis.
+   ============================================================ */
+.abschnitt-block {
+  margin-bottom: 22px;
+  border-top: 1px solid var(--grey-200, #e3e6ea);
+}
+
+.abschnitt-kopf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 2px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--navy, #142536);
+}
+.abschnitt-kopf:hover .abschnitt-titel { color: var(--gold, #c9a96e); }
+.abschnitt-kopf:focus-visible {
+  outline: 2px solid var(--gold, #c9a96e);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.abschnitt-pfeil { color: var(--grey-600, #5a6472); flex: none; }
+
+.abschnitt-titel {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--navy, #142536);
+}
+
+/* Die Zusammenfassung steht rechts und ist der Grund, warum man einen
+   geschlossenen Abschnitt überhaupt stehen lassen kann. */
+.abschnitt-zusammenfassung {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--grey-600, #5a6472);
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+}
+
+.abschnitt-inhalt { padding: 2px 0 6px; }
+
+/* Was drängt, bekommt eine Kante — nicht die ganze Fläche. Ein roter
+   Kasten neben dem anderen hebt nichts mehr hervor. */
+.abschnitt-dringend { border-top-color: var(--danger, #b23a48); }
+.abschnitt-dringend .abschnitt-zusammenfassung {
+  color: var(--danger, #b23a48);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .abschnitt-zusammenfassung { max-width: 38%; font-size: 12px; }
+}

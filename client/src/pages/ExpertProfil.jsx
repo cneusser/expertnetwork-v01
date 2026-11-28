@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import Layout from '../components/Layout';
+import Abschnitt from '../components/Abschnitt';
 import ProfileForm from '../components/ProfileForm';
 import FotoAvatar from '../components/FotoAvatar';
 import RateForm from '../components/RateForm';
@@ -174,8 +175,22 @@ export default function ExpertProfil() {
 
       <KiCvAssistent onApplied={load} />
 
-      <h2 id="stationen" style={{ fontSize: 18, color: 'var(--navy)', margin: '28px 0 12px' }}>{tr(lang, 'Karrierestationen & Referenzprojekte', 'Career steps & reference projects')}</h2>
-      <div className="card">
+      {/*
+        v1.56.0 — Abschnitte statt einer langen Bahn.
+
+        Diese Seite ist die, auf der Experten ihre Daten pflegen, und sie
+        war über acht Blöcke lang. Wer seinen Tagessatz ändern wollte,
+        scrollte an Dokumenten, Stationen und Ausbildung vorbei. Die
+        Kopfzeilen sagen jetzt, was drin ist, auch wenn der Abschnitt zu
+        ist — sonst klappt man ihn nur wieder auf.
+      */}
+      <Abschnitt id="profil-stationen"
+        titel={tr(lang, 'Karrierestationen & Referenzprojekte', 'Career steps & reference projects')}
+        zusammenfassung={career_steps.length
+          ? `${career_steps.length} ${tr(lang, 'Einträge', 'entries')}`
+          : tr(lang, 'noch keine', 'none yet')}
+        standardOffen={career_steps.length === 0}>
+      <div className="card" id="stationen">
         {career_steps.map((c) => (
           <p key={c.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--grey-200)', fontSize: 14 }}>
             <strong>{c.rolle}</strong>{c.firma ? ` — ${c.firma}` : ''}{c.zeitraum ? ` (${c.zeitraum})` : ''}
@@ -199,8 +214,14 @@ export default function ExpertProfil() {
         </form>
       </div>
 
-      <h2 id="ausbildung" style={{ fontSize: 18, color: 'var(--navy)', margin: '28px 0 12px' }}>{tr(lang, 'Ausbildung', 'Education')}</h2>
-      <div className="card">
+      </Abschnitt>
+
+      <Abschnitt id="profil-ausbildung" titel={tr(lang, 'Ausbildung', 'Education')}
+        zusammenfassung={educations.length
+          ? `${educations.length} ${tr(lang, 'Einträge', 'entries')}`
+          : tr(lang, 'noch keine', 'none yet')}
+        standardOffen={educations.length === 0}>
+      <div className="card" id="ausbildung">
         {educations.map((c) => (
           <p key={c.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--grey-200)', fontSize: 14 }}>
             <strong>{c.abschluss}</strong>{c.institution ? ` — ${c.institution}` : ''}{c.zeitraum ? ` (${c.zeitraum})` : ''}
@@ -222,7 +243,20 @@ export default function ExpertProfil() {
         </form>
       </div>
 
-      <h2 id="tagessaetze" style={{ fontSize: 18, color: 'var(--navy)', margin: '28px 0 12px' }}>{tr(lang, 'Meine Tagessätze', 'My daily rates')}</h2>
+      </Abschnitt>
+
+      {/* Der Tagessatz ist der Abschnitt, den man am häufigsten sucht, und
+          der einzige, bei dem ein veralteter Wert Geld kostet. Deshalb
+          offen, und die Kopfzeile nennt den geltenden Satz. */}
+      <Abschnitt id="profil-saetze" titel={tr(lang, 'Meine Tagessätze', 'My daily rates')}
+        zusammenfassung={(() => {
+          const { aktuell } = teileSaetze(rates);
+          if (!aktuell.length) return tr(lang, 'noch keiner hinterlegt', 'none on file');
+          const i = aktuell.find((r) => r.kategorie === 'interim') || aktuell[0];
+          return `${KATEGORIE_LABEL[i.kategorie] || i.kategorie}: ${i.satz_von_eur} EUR`
+            + (aktuell.length > 1 ? ` · +${aktuell.length - 1}` : '');
+        })()}>
+      <div id="tagessaetze">
       {aktuelleSaetze.length === 0 ? (
         <div className="notice">
           {tr(lang, 'Du hast noch keinen Tagessatz hinterlegt. Trag unten mindestens einen ein, sonst können wir dich bei Anfragen nicht vorschlagen.',
@@ -282,7 +316,14 @@ export default function ExpertProfil() {
           onSave={async (payload) => { await api.post('/api/experts/me/rates', payload); await load(); }} />
       </div>
 
-      <h2 style={{ fontSize: 18, color: 'var(--navy)', margin: '28px 0 12px' }}>{tr(lang, 'Datenschutz (DSGVO)', 'Data protection (GDPR)')}</h2>
+      </div>
+      </Abschnitt>
+
+      {/* Zu als Vorgabe: wichtig, aber kein Tagesgeschäft. Wer ihn braucht,
+          sucht ihn gezielt. */}
+      <Abschnitt id="profil-dsgvo" titel={tr(lang, 'Datenschutz (DSGVO)', 'Data protection (GDPR)')}
+        standardOffen={false}
+        zusammenfassung={tr(lang, 'Export, Einwilligung, Löschung', 'Export, consent, deletion')}>
       <div className="card">
         <p style={{ marginBottom: 14 }}>
           {tr(lang, 'Du kannst jederzeit eine vollständige Kopie deiner gespeicherten Daten herunterladen (Art. 20 DSGVO) oder deine Einwilligung widerrufen (Art. 7 Abs. 3 DSGVO). Nach einem Widerruf wird dein Profil gesperrt und anschließend gelöscht bzw. anonymisiert.', 'You can download a full copy of your stored data at any time (Art. 20 GDPR) or withdraw your consent (Art. 7(3) GDPR). After a withdrawal your profile is locked and then deleted or anonymised.')}
@@ -309,6 +350,7 @@ export default function ExpertProfil() {
           </button>
         </div>
       </div>
+      </Abschnitt>
     </Layout>
   );
 }

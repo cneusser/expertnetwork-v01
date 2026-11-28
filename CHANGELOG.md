@@ -2,6 +2,36 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.56.0 — Abschnitte, die sich schliessen lassen
+
+Die Seiten sind ueber fuenfzig Versionen gewachsen, und jede hat etwas
+hinzugefuegt. Das Dashboard hatte sechs Bloecke untereinander, die
+Datenpflege acht. Wer den Tagessatz aendern wollte, scrollte an Dokumenten,
+Stationen und Ausbildung vorbei.
+
+Erste Etappe aus dem Klaiton-Vergleich, und die Grundlage fuer die
+folgenden: Was dort an Feldern dazukommt, braucht eine Oberflaeche, die
+tiefer wird statt laenger.
+
+- Neue Komponente `Abschnitt`: auf- und zuklappbar, der Zustand bleibt je
+  Nutzer und Abschnitt erhalten.
+- Zu heisst nicht unsichtbar. Die Kopfzeile traegt die eine Zahl,
+  deretwegen man hinsieht: "4 offen · aelteste seit 3 Tagen", "Interim:
+  1400 EUR", "12 Eintraege".
+- Was draengt, oeffnet sich selbst: offene Absagen und liegengebliebene
+  Kandidaten. Aber nur beim Dazukommen, nicht bei jedem Aufruf, sonst
+  streitet die Oberflaeche mit dem Nutzer.
+- Umgestellt: Dashboard (Aktivitaet, offene Absagen, wer steckt wo,
+  Module), Datenpflege im Self-Service (Stationen, Ausbildung,
+  Tagessaetze, Datenschutz), Projektakte (Hidden-Links,
+  Matching-Vorschlaege).
+- Ein geschlossener Abschnitt wird nicht nur versteckt, sondern gar nicht
+  gezeichnet. Was zu ist, soll auch nichts kosten.
+
+Vorgaben nach Nutzen: Tagessaetze offen, weil ein veralteter Wert Geld
+kostet; Module und Datenschutz zu, weil man sie gezielt sucht; leere
+Abschnitte offen, weil eine leere Liste eine Aufforderung ist.
+
 ## v1.55.0 — Pakete auf einen sicheren Stand
 
 Die Codepruefung vom 15.11.2026 meldete serverseitig 13 Verwundbarkeiten,

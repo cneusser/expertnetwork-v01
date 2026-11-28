@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Send, Download} from 'lucide-react';
 import Layout from '../components/Layout';
+import Abschnitt from '../components/Abschnitt';
 import AbsageDialog from '../components/AbsageDialog';
 import { api } from '../api/client';
 
@@ -53,8 +54,20 @@ export default function AdminProjectDetail() {
       {project.beschreibung && <div className="card" style={{ marginBottom: 14 }}><p>{project.beschreibung}</p></div>}
       <p style={{ marginBottom: 20 }}>{skills.map((s) => <span className="tag" key={s.id}>{s.name}</span>)}</p>
 
+      {/* v1.56.0: Hidden-Links braucht man selten, aber dann sofort. Zu
+          als Vorgabe, mit der Zahl der offenen Links in der Kopfzeile —
+          ein widerrufener Link, den man übersieht, ist das eigentliche
+          Risiko an dieser Stelle. */}
+      <Abschnitt id="projekt-links" titel="Hidden-Links für Kunden"
+        standardOffen={false}
+        zusammenfassung={(() => {
+          const offen = shareLinks.filter((l) => !l.revoked_at);
+          if (!offen.length) return 'kein offener Link · PPTX';
+          const zugriffe = offen.reduce((n, l) => n + (l.zugriffe || 0), 0);
+          return `${offen.length} offen · ${zugriffe} Zugriff${zugriffe === 1 ? '' : 'e'}`;
+        })()}>
       <div className="card" style={{ marginBottom: 18 }}>
-        <h3>Hidden-Links für Kunden (Projekt + freigegebene Profile, mit PDF &amp; PPTX)</h3>
+        <h3>Projekt + freigegebene Profile, mit PDF &amp; PPTX</h3>
         <p style={{ margin: '6px 0 10px' }}>
           <a href={`/api/projects/${id}/profile-pptx`} className="btn" style={{ width: 'auto', padding: '6px 14px', textDecoration: 'none', display: 'inline-block' }}>
             Sammelprofil als PPTX (Phalanx-Format)</a>
@@ -75,12 +88,19 @@ export default function AdminProjectDetail() {
         </button>
         <p className="muted" style={{ marginTop: 8 }}>Zeigt Projekt + alle „Für Kunden freigegeben"-Profile — ideal für Kunden ohne eigenen Zugang. Jeder Zugriff wird protokolliert.</p>
       </div>
+      </Abschnitt>
 
       {/* v1.44.0: Eine Liste. Hier wird ausgewählt und gehandelt, nicht in
           einer zweiten Liste darunter. */}
       <Pipeline projektId={id} applications={applications} neuLaden={load} />
 
-      <h2 style={{ fontSize: 18, color: 'var(--navy)', margin: '26px 0 10px' }}>Matching-Vorschläge</h2>
+      {/* Die Vorschläge sind der Vorrat, die Pipeline die Arbeit. Wer das
+          Projekt besetzt hat, braucht den Vorrat nicht mehr zu sehen. */}
+      <Abschnitt id="projekt-matching" titel="Matching-Vorschläge"
+        standardOffen={applications.length === 0}
+        zusammenfassung={matches.length
+          ? `${matches.length} Vorschläge · bester ${Math.max(...matches.map((m) => m.score || 0))} %`
+          : 'keine Treffer'}>
       {matches.length ? (
         <table className="table">
           <thead><tr><th>Experte</th><th>Match</th><th>Aufschlüsselung</th><th>Begründung</th><th></th></tr></thead>
@@ -115,6 +135,7 @@ export default function AdminProjectDetail() {
           </tbody>
         </table>
       ) : <p className="sub">Keine weiteren Kandidaten.</p>}
+      </Abschnitt>
     </Layout>
   );
 }
