@@ -100,6 +100,7 @@ app.use('/api/kandidatenanfrage', require('./routes/kandidatenanfrage'));
 app.use('/api/kunden', require('./routes/kunden'));
 app.use('/api/bericht', require('./routes/bericht').router);
 app.use('/api', require('./routes/handover')); // Uebergabe an Capitalmatch (Admin + Maschine)
+app.use('/api/changelog', require('./routes/changelog').router); // v1.62.0: Was steckt hinter der Versionsnummer
 
 // Produktion: gebauten Client ausliefern (ein Railway-Service für beides).
 const clientDist = path.join(__dirname, '..', 'client', 'dist');

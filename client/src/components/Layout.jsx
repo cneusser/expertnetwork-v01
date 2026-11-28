@@ -7,12 +7,14 @@ import { useLang, tr } from '../i18n';
 import { APP_VERSION } from '../version';
 import { api } from '../api/client';
 import { TerminKnopf } from './MarkenUmschalter';
+import Changelog from './Changelog';
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
   const { lang, setLang } = useLang();
   const isAdmin = ['admin', 'tenant_owner'].includes(user?.role);
   const home = user?.role === 'vendor' ? '/vendor' : isAdmin ? '/admin' : '/dashboard';
+  const [changelog, setChangelog] = useState(false);
   return (
     <div className="app-shell">
       {user?.impersonated && (
@@ -59,8 +61,28 @@ export default function Layout({ children }) {
           {' · '}
           <Link to="/datenschutz" style={{ color: 'inherit' }}>Datenschutz</Link>
         </span>
-        <span>Phalanx Expert Network · {APP_VERSION}</span>
+        {/*
+          v1.62.0: Für die Verwaltung ist die Versionsnummer ein Knopf.
+          Der Changelog ist hausintern geschrieben, nennt Beschwerden beim
+          Namen und erklärt Fehlentscheidungen. Für Experten und Kunden
+          bleibt die Zahl deshalb, was sie war: eine Zahl.
+        */}
+        <span>
+          Phalanx Expert Network ·{' '}
+          {isAdmin ? (
+            <button
+              onClick={() => setChangelog(true)}
+              title="Änderungen dieser und der letzten Fassungen"
+              style={{
+                background: 'none', border: 'none', padding: 0, font: 'inherit',
+                color: 'inherit', cursor: 'pointer', textDecoration: 'underline',
+                textDecorationStyle: 'dotted', textUnderlineOffset: 3,
+              }}
+            >{APP_VERSION}</button>
+          ) : APP_VERSION}
+        </span>
       </footer>
+      {changelog && <Changelog onSchliessen={() => setChangelog(false)} />}
     </div>
   );
 }

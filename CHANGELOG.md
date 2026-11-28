@@ -2,6 +2,33 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.62.0 — Die Versionsnummer wird ein Knopf
+
+Was hinter der Zahl in der Fusszeile steckt, wusste bisher nur, wer die
+Datei im Repository aufschlug. Also hat es niemand getan. Jetzt oeffnet
+ein Klick auf die Nummer ein Fenster mit den Eintraegen.
+
+- Neue Route `GET /api/changelog`. Sie liest CHANGELOG.md, zerlegt sie an
+  den Versionsueberschriften und liefert die letzten zwoelf Eintraege;
+  mit `?alle=1` die ganze Geschichte. Die Datei hat achtundsiebzig
+  Kilobyte und waechst: Sie ins Bündel zu backen hiesse, sie bei jedem
+  Seitenaufruf mitzuladen, damit sie einmal im Quartal jemand liest.
+  Deshalb wird sie geholt, wenn jemand klickt.
+- **Nur fuer die Verwaltung.** Der Changelog ist hausintern geschrieben.
+  Er nennt Beschwerden beim Namen, erklaert Fehlentscheidungen und
+  beschreibt Innenleben. Das ist seine Staerke und der Grund, ihn nicht
+  an Experten und Kunden auszuliefern: Sonst muesste er kuenftig fuer
+  fremde Augen geschrieben werden, und dann taugt er fuer niemanden
+  mehr. Fuer alle anderen bleibt die Zahl, was sie war.
+- Der Dialog bringt einen kleinen Markdown-Leser mit, statt eine
+  Bibliothek aufzunehmen. Der Changelog benutzt fuenf Dinge: Absaetze,
+  Aufzaehlungen, Fettschrift, Festbreite und Zwischenueberschriften. Und
+  es entsteht dabei kein HTML aus dem Text, sondern React-Knoten: Aus
+  dem Changelog kann nichts ausbrechen, was dort einmal hineingeraet.
+- Escape schliesst, ein Klick daneben auch.
+
+Sechs neue Tests, 553 Tests gruen.
+
 ## v1.61.3 — Das Logo in der Vorschau, und die Versionsnummer stimmt wieder
 
 Zwei Dinge, die beide daher kamen, dass eine Angabe an zwei Stellen lag.
