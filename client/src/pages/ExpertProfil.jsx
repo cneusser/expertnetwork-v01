@@ -333,19 +333,16 @@ export default function ExpertProfil() {
 
       <Abschnitt id="profil-stationen"
         titel={tr(lang, 'Karriere (Festanstellungen)', 'Career (employed positions)')}
-        zusammenfassung={career_steps.length
-          ? `${career_steps.length} ${tr(lang, 'Einträge', 'entries')}`
-          : tr(lang, 'noch keine', 'none yet')}
+        zusammenfassung={(() => {
+          // v1.63.0: Gezählt wird, was hier noch steht. Übernommene Stationen
+          // stehen bei den Referenzen und wären hier doppelt.
+          const offen = career_steps.filter((c) => !c.als_referenz_uebernommen_am).length;
+          return offen ? `${offen} ${tr(lang, 'Einträge', 'entries')}` : tr(lang, 'noch keine', 'none yet');
+        })()}
         standardOffen={career_steps.length === 0}>
       <div className="card" id="stationen">
-        {career_steps.map((c) => (
-          <p key={c.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--grey-200)', fontSize: 14 }}>
-            <strong>{c.rolle}</strong>{c.firma ? ` — ${c.firma}` : ''}{c.zeitraum ? ` (${c.zeitraum})` : ''}
-            {c.ergebnis && <span className="muted"> · {c.ergebnis}</span>}
-            <button type="button" className="tab" style={{ padding: '0 0 0 10px', color: 'var(--danger)' }}
-              onClick={async () => { await api.del(`/api/experts/me/career-steps/${c.id}`); load(); }}>{tr(lang, 'Entfernen', 'Remove')}</button>
-          </p>
-        ))}
+        <Stationen steps={career_steps} lang={lang}
+          nach={() => { load(); ladeRefs(); }} />
         <form style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 10 }}
           onSubmit={async (e) => {
             e.preventDefault();
@@ -499,6 +496,128 @@ export default function ExpertProfil() {
       </div>
       </Abschnitt>
     </Layout>
+  );
+}
+
+/**
+ * v1.63.0 — Die Karriereliste, aus der jede Station ein Mandat werden darf.
+ *
+ * Markus Drewes hat auf die Dezember-Rundmail geantwortet: Bei ihm sind
+ * alle zehn Stationen Mandate, die Prüfliste hatte drei davon erkannt,
+ * und für die übrigen sieben gab es keinen Weg ausser Abtippen. Der
+ * Übernahmeknopf stand nur im Vorschlagskasten, also entschied die
+ * Erkennung faktisch, was möglich war, statt nur vorzuschlagen.
+ *
+ * Das ist die falsche Rollenverteilung. Wessen Karriere das ist, weiss
+ * der Experte besser als ein Wortvergleich auf Stellenbezeichnungen.
+ * Deshalb steht der Knopf jetzt an jeder Zeile, und wer viele auf einmal
+ * umzuräumen hat, hakt sie an.
+ *
+ * Übernommene Stationen stehen nicht mehr in der Liste. Sie blieben
+ * bisher stehen und waren nur markiert; bei Markus hätte am Ende alles
+ * doppelt dagestanden, zehn Referenzen und zehn Karriereeinträge. Sie
+ * sind nicht verschwunden, sondern eine Zeile tiefer aufklappbar, mit
+ * dem Weg zurück.
+ */
+function Stationen({ steps, lang, nach }) {
+  const [auswahl, setAuswahl] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState('');
+  const [zeigeUebernommene, setZeigeUebernommene] = useState(false);
+
+  const offen = steps.filter((s) => !s.als_referenz_uebernommen_am);
+  const schon = steps.filter((s) => s.als_referenz_uebernommen_am);
+
+  const umschalten = (id) => setAuswahl((a) => {
+    const n = new Set(a);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+
+  const uebernehmen = async (ids) => {
+    setBusy(true); setFehler('');
+    try {
+      await api.post('/api/experts/me/referenzen/uebernehmen', { ids });
+      setAuswahl(new Set());
+      nach();
+    } catch (e) { setFehler(e.message); } finally { setBusy(false); }
+  };
+
+  const zeile = { padding: '6px 0', borderBottom: '1px solid var(--grey-200)', fontSize: 14 };
+
+  return (
+    <>
+      {offen.length > 1 && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+          paddingBottom: 8, marginBottom: 4, borderBottom: '1px solid var(--grey-200)',
+        }}>
+          <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <input type="checkbox"
+              checked={auswahl.size === offen.length && offen.length > 0}
+              onChange={(e) => setAuswahl(e.target.checked ? new Set(offen.map((s) => s.id)) : new Set())} />
+            {tr(lang, 'Alle auswählen', 'Select all')}
+          </label>
+          {auswahl.size > 0 && (
+            <button type="button" className="btn" disabled={busy}
+              style={{ width: 'auto', padding: '6px 14px', fontSize: 13 }}
+              onClick={() => uebernehmen([...auswahl])}>
+              {busy
+                ? tr(lang, 'Wird übernommen …', 'Moving …')
+                : tr(lang, `${auswahl.size} als Projektreferenz übernehmen`,
+                  `Move ${auswahl.size} to references`)}
+            </button>
+          )}
+          <span className="muted" style={{ fontSize: 12 }}>
+            {tr(lang,
+              'Alles, was aus Selbständigkeit stammt, gehört zu den Projektreferenzen. Du entscheidest, nicht wir.',
+              'Anything from self-employment belongs under references. Your call, not ours.')}
+          </span>
+        </div>
+      )}
+
+      {fehler && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{fehler}</p>}
+
+      {offen.map((c) => (
+        <p key={c.id} style={zeile}>
+          {offen.length > 1 && (
+            <input type="checkbox" checked={auswahl.has(c.id)} onChange={() => umschalten(c.id)}
+              style={{ marginRight: 8, verticalAlign: 'middle' }} />
+          )}
+          <strong>{c.rolle}</strong>{c.firma ? ` — ${c.firma}` : ''}{c.zeitraum ? ` (${c.zeitraum})` : ''}
+          {c.ergebnis && <span className="muted"> · {c.ergebnis}</span>}
+          <button type="button" className="tab" disabled={busy}
+            style={{ padding: '0 0 0 10px', color: 'var(--navy)' }}
+            onClick={() => uebernehmen([c.id])}>
+            {tr(lang, 'Ist ein Mandat', 'This is a mandate')}
+          </button>
+          <button type="button" className="tab" style={{ padding: '0 0 0 10px', color: 'var(--danger)' }}
+            onClick={async () => { await api.del(`/api/experts/me/career-steps/${c.id}`); nach(); }}>
+            {tr(lang, 'Entfernen', 'Remove')}
+          </button>
+        </p>
+      ))}
+
+      {schon.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          <button type="button" className="tab" style={{ padding: 0, fontSize: 13 }}
+            onClick={() => setZeigeUebernommene((z) => !z)}>
+            {tr(lang,
+              `${schon.length} ${schon.length === 1 ? 'Station steht' : 'Stationen stehen'} jetzt bei den Projektreferenzen`,
+              `${schon.length} now under project references`)}
+            {zeigeUebernommene ? ' ▴' : ' ▾'}
+          </button>
+          {zeigeUebernommene && schon.map((c) => (
+            <p key={c.id} style={{ ...zeile, color: 'var(--grey-500)' }}>
+              <strong>{c.rolle}</strong>{c.firma ? ` — ${c.firma}` : ''}{c.zeitraum ? ` (${c.zeitraum})` : ''}
+              <span className="muted" style={{ fontSize: 12 }}>
+                {' '}· {tr(lang, 'als Referenz übernommen', 'moved to references')}
+              </span>
+            </p>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 

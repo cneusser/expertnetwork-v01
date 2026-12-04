@@ -2,6 +2,39 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.63.0 — Die Pruefliste schlaegt vor, sie entscheidet nicht mehr
+
+Markus Drewes hat auf die Dezember-Rundmail geantwortet: Bei ihm sind
+alle zehn Stationen Mandate, bis auf zwei vor fuenfundzwanzig Jahren.
+Die Pruefliste hatte drei erkannt. Fuer die uebrigen sieben gab es
+keinen Weg ausser Abtippen.
+
+Der Fehler sass nicht in der Erkennung. Dass ein "Senior Media Relations
+Officer bei OSRAM" nach Anstellung aussieht, ist aus den Daten heraus
+nicht anders zu entscheiden, und die Zurueckhaltung ist Absicht: Die
+erste Fassung hatte im Probelauf gegen eine echte Karriereliste zwei von
+sechs falsch zugeordnet. Der Fehler sass daneben. Der Uebernahmeknopf
+stand ausschliesslich im Vorschlagskasten, also entschied die Erkennung
+faktisch, was moeglich war, statt nur vorzuschlagen. Das ist die falsche
+Rollenverteilung: Wessen Karriere das ist, weiss der Experte besser als
+ein Wortvergleich auf Stellenbezeichnungen.
+
+- Jede Station in der Karriereliste hat jetzt "Ist ein Mandat", ohne
+  Ruecksicht auf die Einstufung.
+- Wer mehrere umzuraeumen hat, hakt sie an: "Alle auswaehlen" und
+  "n als Projektreferenz uebernehmen". Markus' Fall sind damit zwei
+  Klicks. Neue Route `POST /api/experts/me/referenzen/uebernehmen` mit
+  einer Liste von IDs; eine misslungene haelt die uebrigen nicht auf,
+  denn wer zehn anhakt, will nach einem Fehler nicht von vorn anfangen.
+- Uebernommene Stationen stehen nicht mehr in der Karriereliste. Sie
+  blieben bisher stehen und waren nur markiert; bei Markus haette am
+  Ende alles doppelt dagestanden, zehn Referenzen und zehn
+  Karriereeintraege. Sie sind nicht verschwunden, sondern eine Zeile
+  tiefer aufklappbar.
+
+Fuenf neue Tests in `test/v157.test.js`, darunter die Uebernahme einer
+Station, welche die Pruefliste als Anstellung fuehrt. 564 Tests gruen.
+
 ## v1.62.0 — Die Versionsnummer wird ein Knopf
 
 Was hinter der Zahl in der Fusszeile steckt, wusste bisher nur, wer die

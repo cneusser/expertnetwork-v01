@@ -301,3 +301,66 @@ test('Das Kurzprofil speist sich aus den Referenzen', async () => {
   // Jahren selbständig ist, hat zwei Anstellungen und vierzig Mandate.
   assert.ok(q.text.indexOf('Projektreferenzen') < q.text.indexOf('Stationen'));
 });
+
+/* ------- v1.63.0: Wer durchgehend selbständig ist, hakt alles an -------- */
+
+test('Mehrere Stationen auf einmal, auch die als Anstellung eingestuften', async () => {
+  /*
+   * Markus Drewes hat auf die Dezember-Rundmail geantwortet: Bei ihm sind
+   * alle Stationen Mandate, die Prüfliste hatte drei erkannt, und für den
+   * Rest gab es keinen Weg ausser Abtippen. Die Prüfliste schlägt vor,
+   * sie entscheidet nicht — "Projektmanager Strategy, Deutsche Bahn"
+   * steht hier bewusst mit drin, obwohl die Erkennung sie als Anstellung
+   * führt.
+   */
+  const ziel = [steps.sparkasse, steps.bahn];
+  const res = await post('/api/experts/me/referenzen/uebernehmen', { ids: ziel }, { cookie });
+  assert.strictEqual(res.status, 201);
+  const d = await res.json();
+  assert.strictEqual(d.uebernommen, 2);
+  assert.strictEqual(d.uebersprungen.length, 0);
+
+  const liste = await refs.liste(db, expertId);
+  for (const sid of ziel) {
+    assert.ok(liste.some((r) => r.aus_career_step === sid), `Station ${sid} ist jetzt Referenz`);
+  }
+});
+
+test('Eine zweite Übernahme derselben Station haelt die anderen nicht auf', async () => {
+  // Wer zehn anhakt und beim dritten einen Fehler bekommt, will nicht
+  // von vorn anfangen.
+  const res = await post('/api/experts/me/referenzen/uebernehmen',
+    { ids: [steps.sparkasse, steps.praktikum] }, { cookie });
+  assert.strictEqual(res.status, 201);
+  const d = await res.json();
+  assert.strictEqual(d.uebernommen, 1, 'nur die noch offene');
+  assert.strictEqual(d.uebersprungen[0].grund, 'schon_uebernommen');
+});
+
+test('Ohne Auswahl passiert nichts', async () => {
+  assert.strictEqual((await post('/api/experts/me/referenzen/uebernehmen', { ids: [] }, { cookie })).status, 400);
+  assert.strictEqual((await post('/api/experts/me/referenzen/uebernehmen', {}, { cookie })).status, 400);
+});
+
+test('Fremde Stationen bleiben fremd', async () => {
+  /*
+   * Die ID kommt aus dem Browser. Ohne Bindung an das eigene Profil
+   * koennte jemand fremde Karrierestationen in sein Profil holen.
+   */
+  const [anderer] = await db('experts').insert({
+    tenant_id: tenantId, vorname: 'Fremd', nachname: 'Ref157Fremd', status: 'freigegeben',
+  }).returning('*');
+  const [fremd] = await db('career_steps').insert({
+    tenant_id: tenantId, expert_id: anderer.id, rolle: 'Fremd', firma: 'Fremd GmbH',
+  }).returning('*');
+  const res = await post('/api/experts/me/referenzen/uebernehmen', { ids: [fremd.id] }, { cookie });
+  assert.strictEqual(res.status, 409, 'nichts uebernommen');
+  const d = await res.json();
+  assert.strictEqual(d.uebersprungen[0].grund, 'nicht_gefunden');
+  await db('career_steps').where({ id: fremd.id }).del();
+  await db('experts').where({ id: anderer.id }).del();
+});
+
+test('Die Anmeldung ist Pflicht', async () => {
+  assert.strictEqual((await post('/api/experts/me/referenzen/uebernehmen', { ids: [1] })).status, 401);
+});

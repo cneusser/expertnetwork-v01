@@ -2118,6 +2118,49 @@ router.delete('/me/referenzen/:rid(\\d+)', async (req, res) => {
   res.json({ ok: true, zurueck_in_karriere: Boolean(ref.aus_career_step) });
 });
 
+/**
+ * v1.63.0 — Mehrere Stationen auf einmal übernehmen.
+ *
+ * Markus Drewes hat auf die Dezember-Rundmail geantwortet: Bei ihm sind
+ * alle zehn Stationen Mandate, die Prüfliste hatte drei erkannt, und für
+ * die übrigen sieben gab es keinen Weg ausser Abtippen. Wer durchgehend
+ * selbstständig ist, soll nicht siebenmal klicken müssen.
+ *
+ * Ohne Prüfung der Einstufung, mit Absicht: Die Prüfliste schlägt vor,
+ * sie entscheidet nicht. Wessen Karriere das ist, weiss der Experte
+ * besser als ein Wortvergleich auf Stellenbezeichnungen.
+ */
+router.post('/me/referenzen/uebernehmen', async (req, res) => {
+  const expert = await ownExpert(req);
+  if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
+
+  const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : [])
+    .map(Number).filter(Number.isInteger))].slice(0, 100);
+  if (!ids.length) return res.status(400).json({ error: 'Keine Stationen ausgewählt.' });
+
+  // Eine nach der anderen, und eine misslungene hält die übrigen nicht
+  // auf. Wer zehn Stationen anhakt und beim dritten einen Fehler
+  // bekommt, will nicht von vorn anfangen.
+  const uebernommen = []; const uebersprungen = [];
+  for (const sid of ids) {
+    const r = await refs.uebernehmen(db, {
+      expertId: expert.id, tenantId: expert.tenant_id, careerStepId: sid, felder: {},
+    });
+    if (r.ok) uebernommen.push(r.referenz); else uebersprungen.push({ id: sid, grund: r.grund });
+  }
+
+  if (uebernommen.length) {
+    await req.audit({
+      action: 'referenz.uebernommen_sammel', resource: 'experts', resourceId: expert.id,
+      newValue: { anzahl: uebernommen.length, uebersprungen: uebersprungen.length },
+    });
+    res.locals.auditLogged = true;
+  }
+  res.status(uebernommen.length ? 201 : 409).json({
+    ok: uebernommen.length > 0, uebernommen: uebernommen.length, uebersprungen,
+  });
+});
+
 /** Eine vorgeschlagene Karrierestation als Referenz übernehmen. */
 router.post('/me/referenzen/uebernehmen/:sid(\\d+)', async (req, res) => {
   const expert = await ownExpert(req);
