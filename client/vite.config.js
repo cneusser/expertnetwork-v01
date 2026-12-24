@@ -21,6 +21,34 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(`v${pkg.version}`),
   },
+  /*
+   * v1.64.0 — Die Fremdbibliotheken in ein eigenes Stück.
+   *
+   * React, der Router und die Icons ändern sich alle paar Monate, der
+   * eigene Code bei jedem Release. Liegen sie zusammen in einer Datei,
+   * wirft jeder Release den gesamten Cache der Besucher weg, auch den
+   * Teil, der gleich geblieben ist. Getrennt bleibt das grosse,
+   * traege Stueck liegen.
+   *
+   * Die Seiten selbst teilt Rollup von allein auf, seit jede per
+   * `lazy()` eingebunden ist (siehe App.jsx).
+   */
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {
+            return 'react';
+          }
+          return 'vendor';
+        },
+      },
+    },
+    // Die Warnschwelle greift jetzt auf einzelne Stuecke statt auf alles.
+    chunkSizeWarningLimit: 300,
+  },
+
   server: {
     port: 5173,
     proxy: { '/api': 'http://localhost:3001' },

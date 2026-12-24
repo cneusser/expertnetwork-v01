@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const { db } = require('../db/knex');
 const { requireAuth, requireRole } = require('../middleware/auth');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -36,7 +37,7 @@ router.get('/', strictAdmin, async (_req, res) => {
 /** Neuen Mandanten inkl. Tenant-Owner anlegen (Plattform-Admin). */
 router.post('/', strictAdmin, async (req, res) => {
   const parsed = tenantSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const { slug, name, owner_email, owner_password } = parsed.data;
   if (await db('tenants').where({ slug }).first()) return res.status(409).json({ error: 'Slug bereits vergeben' });
   if (await db('users').where({ email: owner_email.toLowerCase() }).first()) {

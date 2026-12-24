@@ -9,6 +9,7 @@ const { z } = require('zod');
 const { db } = require('../db/knex');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { getMailProvider } = require('../providers/mail');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('admin'));
@@ -69,7 +70,7 @@ router.put('/settings', async (req, res) => {
 /** Versand (einzeln, Serie oder Terminanfrage). */
 router.post('/send', async (req, res) => {
   const parsed = sendSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const { expert_ids, typ, betreff, body, projekt_id, slots = [] } = parsed.data;
 
   const projekt = projekt_id ? await db('projects').where({ id: projekt_id, tenant_id: req.user.tenantId }).first() : null;

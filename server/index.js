@@ -2,6 +2,7 @@ require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
+const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const cors = require('cors');
@@ -31,8 +32,56 @@ process.on('uncaughtException', (e) => console.error('UNCAUGHT EXCEPTION:', e?.m
 const app = express();
 app.set('trust proxy', 1); // Railway-Proxy → korrekte req.ip
 
-// Sicherheits-Header (CSP folgt separat, SPA-kompatibel konfiguriert)
-app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+/*
+ * Sicherheits-Header.
+ *
+ * v1.64.0: Die Content-Security-Policy ist dazugekommen. Sie steht in
+ * utils/csp.js, mitsamt der Begründung für jedes Zugeständnis, und läuft
+ * zunächst nur im Meldebetrieb — eine zu enge Regel macht Seiten weiss,
+ * und zwar erst beim Aufruf, nicht beim Bauen. Umgeschaltet wird über
+ * CSP_MODUS=erzwingen.
+ */
+const { helmetEinstellung: cspEinstellung, modus: cspModus, MELDEWEG } = require('./utils/csp');
+app.use(helmet({ contentSecurityPolicy: cspEinstellung(), crossOriginEmbedderPolicy: false }));
+
+/*
+ * Wohin der Browser einen Verstoss meldet.
+ *
+ * Ohne diese Stelle sind die Meldungen wertlos: Der Browser schickt sie
+ * ins Leere und niemand erfährt, was die Regel bricht. Sie steht vor
+ * express.json(), weil Browser hier einen eigenen Inhaltstyp schicken
+ * (`application/csp-report`), den der normale Leser nicht annimmt.
+ *
+ * Offen und ohne Anmeldung, denn ein Verstoss kann auf der Anmeldeseite
+ * passieren. Die Begrenzung weiter unten verhindert, dass jemand das
+ * Protokoll damit flutet.
+ */
+app.post(MELDEWEG,
+  express.json({ type: ['application/csp-report', 'application/reports+json', 'application/json'], limit: '16kb' }),
+  (req, res) => {
+    const b = req.body?.['csp-report'] || req.body?.body || req.body || {};
+    const verletzt = b['violated-directive'] || b.effectiveDirective || '?';
+    const quelle = b['blocked-uri'] || b.blockedURL || '?';
+    const seite = b['document-uri'] || b.documentURL || '?';
+    // Eine Zeile je Verstoss. Mehr braucht es nicht: Die Frage lautet
+    // "welche Regel bricht woran", und die steht damit da.
+    console.log(`CSP-Verstoss: ${verletzt} blockierte ${String(quelle).slice(0, 200)} auf ${String(seite).slice(0, 200)}`);
+    res.status(204).end();
+  });
+
+/*
+ * v1.64.0 — Komprimiert ausliefern.
+ *
+ * Bis hierher ging alles roh über die Leitung: das Bündel der Oberfläche
+ * mit 575 Kilobyte statt 153, und jede JSON-Antwort der Expertenliste in
+ * voller Länge. Railway schiebt keinen Webserver davor, der das von
+ * allein täte, also muss es hier passieren.
+ *
+ * Die Schwelle von 1 Kilobyte ist kein Geschmack: Darunter kostet das
+ * Komprimieren mehr Zeit, als die kleineren Pakete einsparen, und die
+ * Antwort passt ohnehin in ein Netzwerkpaket.
+ */
+app.use(compression({ threshold: 1024 }));
 
 // CSRF-Schutz (Defense in Depth zu SameSite=lax-Cookies): Bei mutierenden
 // Requests MIT Origin-Header muss der Origin zum eigenen Host passen.
@@ -130,9 +179,36 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.static(clientDist));
+/*
+ * v1.64.0 — Was einen Namen mit Fingerabdruck trägt, darf ein Jahr bleiben.
+ *
+ * Vite hängt jeder gebauten Datei einen Hash an: `index-BisQCacs.js`.
+ * Ändert sich der Inhalt, ändert sich der Name. Diese Dateien können
+ * also nie veralten, und sie jedes Mal neu zu holen oder auch nur
+ * nachzufragen ist verschenkte Zeit.
+ *
+ * `immutable` sagt dem Browser, dass er nicht einmal nachfragen muss.
+ * Ohne das schickt er bei jedem Aufruf eine Anfrage und bekommt ein
+ * "unverändert" zurück — billig, aber eine Rundreise, die bei einer
+ * Mobilverbindung mehr kostet als die Datei selbst.
+ *
+ * index.html ist ausgenommen und bleibt ungecacht. Sie trägt keinen
+ * Hash, sie verweist auf die gehashten Dateien, und sie ist die eine
+ * Stelle, an der eine neue Fassung bekannt wird. Würde sie gecacht,
+ * bekäme niemand je ein Update zu sehen.
+ */
+app.use(express.static(clientDist, {
+  setHeaders(res, dateipfad) {
+    if (/[-.][A-Za-z0-9_-]{8,}\.(js|css|woff2?|png|jpe?g|svg|webp)$/.test(dateipfad)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (dateipfad.endsWith('index.html')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  },
+}));
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(clientDist, 'index.html'), (err) => err && next());
 });
 
@@ -206,6 +282,20 @@ async function start() {
    */
   const { appUrl, geraten } = require('./utils/appUrl');
   console.log(`Links in Mails zeigen auf ${appUrl()}${geraten() ? ' (geraten, APP_URL nicht gesetzt)' : ''}`);
+
+  /*
+   * v1.64.0 — Woran man erkennt, dass die CSP noch nicht scharf ist.
+   *
+   * Der Meldebetrieb ist ein Übergang, kein Zustand. Ohne diese Zeile
+   * bleibt er unbemerkt bestehen, und dann hat man eine Regel, die
+   * nichts verhindert.
+   */
+  const m = cspModus();
+  console.log(m === 'erzwingen'
+    ? 'Content-Security-Policy: wird durchgesetzt'
+    : m === 'melden'
+      ? `Content-Security-Policy: Meldebetrieb, nichts wird blockiert. Verstoesse stehen hier im Protokoll. Scharf stellen mit CSP_MODUS=erzwingen.`
+      : 'Content-Security-Policy: ABGESCHALTET (CSP_MODUS=aus)');
 
   app.listen(PORT, () => console.log(`Phalanx Expert Network Server auf Port ${PORT}`));
 }

@@ -1,6 +1,6 @@
 {
   "name": "expertnetwork-v01",
-  "version": "1.63.0",
+  "version": "1.64.0",
   "private": true,
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
@@ -9,5 +9,8 @@
     "build": "npm --prefix client install && npm --prefix client run build && npm --prefix server install",
     "start": "npm --prefix server run start",
     "test": "npm --prefix server test"
+  },
+  "engines": {
+    "node": ">=22.0.0 <23"
   }
 }

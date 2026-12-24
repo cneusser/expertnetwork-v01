@@ -10,6 +10,7 @@ const { signPurposeToken } = require('../utils/tokens');
 const { getMailProvider } = require('../providers/mail');
 const { inviteMail } = require('../providers/mail/templates');
 const { freshness } = require('../utils/freshness');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -1665,7 +1666,7 @@ const skillSchema = z.object({
 
 async function updateProfile(req, res, expert, { allowStatus }) {
   const parsed = profileSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const data = { ...parsed.data };
   if (!allowStatus) delete data.status; // Experten können sich nicht selbst freigeben
   if (data.adresse_json) data.adresse_json = JSON.stringify(data.adresse_json);
@@ -2064,7 +2065,7 @@ router.post('/me/referenzen', async (req, res) => {
   const expert = await ownExpert(req);
   if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
   const parsed = referenzSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
 
   // Ein Ende vor dem Anfang ist ein Tippfehler, kein Datensatz.
   const { von, bis } = parsed.data;
@@ -2084,7 +2085,7 @@ router.put('/me/referenzen/:rid(\\d+)', async (req, res) => {
   const expert = await ownExpert(req);
   if (!expert) return res.status(404).json({ error: 'Kein Expertenprofil' });
   const parsed = referenzSchema.partial().safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
 
   const vorhanden = await db('projektreferenzen')
     .where({ id: Number(req.params.rid), expert_id: expert.id }).first();
@@ -2196,7 +2197,7 @@ router.post('/:id(\\d+)/referenzen', requireRole('admin'), async (req, res) => {
   const expert = await db('experts').where({ id: req.params.id, tenant_id: req.user.tenantId }).first();
   if (!expert) return res.status(404).json({ error: 'Experte nicht gefunden' });
   const parsed = referenzSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const [row] = await db('projektreferenzen').insert({
     ...parsed.data, tenant_id: expert.tenant_id, expert_id: expert.id,
   }).returning('*');

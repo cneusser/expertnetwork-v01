@@ -13,6 +13,7 @@ const { z } = require('zod');
 const { db } = require('../db/knex');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { VORREG, merkeAusschluss } = require('../utils/vorregistrierung');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('admin'));
@@ -99,7 +100,7 @@ const reaktionSchema = z.object({
  */
 router.post('/:id(\\d+)/schritt', async (req, res) => {
   const parsed = reaktionSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const person = await db('experts').where({ id: Number(req.params.id), tenant_id: req.user.tenantId }).first();
   if (!person) return res.status(404).json({ error: 'Kontakt nicht gefunden' });
 

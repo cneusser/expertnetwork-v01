@@ -6,6 +6,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { computeMatch } = require('../utils/matching');
 const { freshness } = require('../utils/freshness');
 const absage = require('../utils/kandidatenabsage');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -392,7 +393,7 @@ router.get('/', requireRole('admin'), async (req, res) => {
 
 router.post('/', requireRole('admin'), async (req, res) => {
   const parsed = projectSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const { skill_ids = [], ...data } = parsed.data;
   const [project] = await db('projects')
     .insert({

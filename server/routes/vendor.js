@@ -8,6 +8,7 @@ const express = require('express');
 const { z } = require('zod');
 const { db } = require('../db/knex');
 const { requireAuth, requireRole } = require('../middleware/auth');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('vendor'));
@@ -47,7 +48,7 @@ router.get('/projects', async (req, res) => {
 
 router.post('/projects', async (req, res) => {
   const parsed = submitSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const tenant = await db('tenants').where({ id: req.user.tenantId }).first();
   const branding = typeof tenant.branding_json === 'string' ? JSON.parse(tenant.branding_json || '{}') : (tenant.branding_json || {});
   const [project] = await db('projects')

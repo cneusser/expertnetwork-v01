@@ -784,3 +784,91 @@ a:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .abschnitt-zusammenfassung { max-width: 38%; font-size: 12px; }
 }
+
+/* ===========================================================================
+   v1.64.0 — Tabellen auf schmalen Bildschirmen
+   ===========================================================================
+
+   Rund fuenfzehn Seiten der Verwaltung zeigen Tabellen, und auf einem
+   Telefon ragten sie bisher aus dem Bild heraus: Was rechts stand, war
+   nicht erreichbar, weil die Seite als Ganzes nicht seitwaerts scrollt.
+
+   Alle benutzen dieselbe Klasse `.table`, also loest eine Regel hier den
+   Fall fuer alle, statt in fuenfzehn Dateien Markup zu aendern.
+
+   Warum Querscrollen und keine Kartenansicht: Eine Tabelle mit acht
+   Spalten in Karten umzubrechen braucht eine Entscheidung je Seite —
+   welche Angabe ist die Ueberschrift, welche darf weg. Das ist
+   redaktionelle Arbeit, keine Technik, und sie zusammen mit allem
+   anderen zu erledigen hiesse, sie schlecht zu erledigen. Querscrollen
+   mit haftender erster Spalte ist dagegen sofort benutzbar: Der Name
+   bleibt stehen, waehrend man die Werte dazu durchschiebt.
+*/
+@media (max-width: 720px) {
+  /*
+    Die Tabelle wird zu ihrem eigenen Scrollbereich. `display: block`
+    auf einem table-Element klingt falsch und ist hier richtig: Ohne das
+    richtet sich die Breite nach dem Elternelement und die Spalten
+    werden zerquetscht, statt dass man sie verschieben kann.
+  */
+  .table {
+    display: block;
+    overflow-x: auto;
+    /* Weicher Ausklang am rechten Rand als Hinweis, dass es weitergeht.
+       Ein Scrollbalken allein ist auf Telefonen unsichtbar, solange man
+       nicht scrollt — man sieht also nicht, dass man kann. */
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .table th,
+  .table td {
+    /* Kein Umbruch mitten im Wort. Lieber breiter und schiebbar als
+       eine Spalte, in der "Verfuegbar" auf drei Zeilen steht. */
+    white-space: nowrap;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  /*
+    Die erste Spalte bleibt stehen. Sie traegt in fast jeder dieser
+    Tabellen den Namen, und ohne sie weiss man nach zwei Spalten nicht
+    mehr, wessen Zahlen man gerade liest.
+  */
+  .table th:first-child,
+  .table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    /* Eigener Hintergrund, sonst scheint der Rest durch. */
+    background: var(--white);
+    /* Die Kante macht sichtbar, dass hier etwas haftet. */
+    box-shadow: 1px 0 0 var(--grey-200);
+  }
+  .table th:first-child { background: var(--grey-100); }
+
+  /* Lange Inhalte duerfen dann doch umbrechen: Eine Notiz von zwei
+     Saetzen als eine endlose Zeile waere albern. */
+  .table td.lang,
+  .table td p {
+    white-space: normal;
+    min-width: 200px;
+  }
+
+  /*
+    Knoepfe in Tabellenzellen bekommen Luft. Auf einem Telefon wird mit
+    dem Finger getroffen, nicht mit dem Mauszeiger; unter etwa 40 Pixeln
+    Hoehe trifft man den Nachbarn mit.
+  */
+  .table .btn,
+  .table button {
+    min-height: 36px;
+  }
+}
+
+/* Auf sehr schmalen Geraeten noch eine Spur enger, damit mehr Spalten
+   gleichzeitig zu sehen sind, bevor man schieben muss. */
+@media (max-width: 420px) {
+  .table th,
+  .table td { padding: 8px; font-size: 12.5px; }
+}

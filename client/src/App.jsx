@@ -1,54 +1,78 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LangProvider } from './i18n';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
-import Datenschutz from './pages/Datenschutz';
-import AdminFunnel from './pages/AdminFunnel';
-import AdminMails from './pages/AdminMails';
-import PartnerWerden from './pages/PartnerWerden';
-import KapitalpartnerWerden from './pages/KapitalpartnerWerden';
-import AdminPartner from './pages/AdminPartner';
-import AdminKapitalpartner from './pages/AdminKapitalpartner';
-import Projektanfrage from './pages/Projektanfrage';
-import Profilvorschlag from './pages/Profilvorschlag';
-import AdminAnfragen from './pages/AdminAnfragen';
-import AdminAdressen from './pages/AdminAdressen';
-import AdminPhalanxOs from './pages/AdminPhalanxOs';
-import AdminKunden from './pages/AdminKunden';
-import AdminBericht from './pages/AdminBericht';
+const Datenschutz = lazy(() => import('./pages/Datenschutz'));
+const AdminFunnel = lazy(() => import('./pages/AdminFunnel'));
+const AdminMails = lazy(() => import('./pages/AdminMails'));
+const PartnerWerden = lazy(() => import('./pages/PartnerWerden'));
+const KapitalpartnerWerden = lazy(() => import('./pages/KapitalpartnerWerden'));
+const AdminPartner = lazy(() => import('./pages/AdminPartner'));
+const AdminKapitalpartner = lazy(() => import('./pages/AdminKapitalpartner'));
+const Projektanfrage = lazy(() => import('./pages/Projektanfrage'));
+const Profilvorschlag = lazy(() => import('./pages/Profilvorschlag'));
+const AdminAnfragen = lazy(() => import('./pages/AdminAnfragen'));
+const AdminAdressen = lazy(() => import('./pages/AdminAdressen'));
+const AdminPhalanxOs = lazy(() => import('./pages/AdminPhalanxOs'));
+const AdminKunden = lazy(() => import('./pages/AdminKunden'));
+const AdminBericht = lazy(() => import('./pages/AdminBericht'));
 import MarkenUmschalter from './components/MarkenUmschalter';
-import AdminAbrechnung from './pages/AdminAbrechnung';
-import AdminAnsprache from './pages/AdminAnsprache';
-import Bewertung from './pages/Bewertung';
-import ReferenzBestaetigen from './pages/ReferenzBestaetigen';
-import Abmelden from './pages/Abmelden';
-import ProviderPortal from './pages/ProviderPortal';
-import Mitmachen from './pages/Mitmachen';
-import AdminSkills from './pages/AdminSkills';
-import Register from './pages/Register';
-import VerifyEmail from './pages/VerifyEmail';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import Verfuegbarkeit from './pages/Verfuegbarkeit';
-import Einladung from './pages/Einladung';
-import AdminDashboard from './pages/AdminDashboard';
-import AdminExperts from './pages/AdminExperts';
-import AdminExpertDetail from './pages/AdminExpertDetail';
-import AdminAudit from './pages/AdminAudit';
-import AdminSearch from './pages/AdminSearch';
-import AdminProjects from './pages/AdminProjects';
-import AdminProjectDetail from './pages/AdminProjectDetail';
-import ExpertProjekte from './pages/ExpertProjekte';
-import Konto from './pages/Konto';
-import AdminKommunikation from './pages/AdminKommunikation';
-import AdminMandanten from './pages/AdminMandanten';
-import VendorPortal from './pages/VendorPortal';
-import RegisterKunde from './pages/RegisterKunde';
-import ProjektOeffentlich from './pages/ProjektOeffentlich';
-import ShareView from './pages/ShareView';
-import ExpertDashboard from './pages/ExpertDashboard';
-import ExpertProfil from './pages/ExpertProfil';
+const AdminAbrechnung = lazy(() => import('./pages/AdminAbrechnung'));
+const AdminAnsprache = lazy(() => import('./pages/AdminAnsprache'));
+const Bewertung = lazy(() => import('./pages/Bewertung'));
+const ReferenzBestaetigen = lazy(() => import('./pages/ReferenzBestaetigen'));
+const Abmelden = lazy(() => import('./pages/Abmelden'));
+const ProviderPortal = lazy(() => import('./pages/ProviderPortal'));
+const Mitmachen = lazy(() => import('./pages/Mitmachen'));
+const AdminSkills = lazy(() => import('./pages/AdminSkills'));
+const Register = lazy(() => import('./pages/Register'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const Verfuegbarkeit = lazy(() => import('./pages/Verfuegbarkeit'));
+const Einladung = lazy(() => import('./pages/Einladung'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminExperts = lazy(() => import('./pages/AdminExperts'));
+const AdminExpertDetail = lazy(() => import('./pages/AdminExpertDetail'));
+const AdminAudit = lazy(() => import('./pages/AdminAudit'));
+const AdminSearch = lazy(() => import('./pages/AdminSearch'));
+const AdminProjects = lazy(() => import('./pages/AdminProjects'));
+const AdminProjectDetail = lazy(() => import('./pages/AdminProjectDetail'));
+const ExpertProjekte = lazy(() => import('./pages/ExpertProjekte'));
+const Konto = lazy(() => import('./pages/Konto'));
+const AdminKommunikation = lazy(() => import('./pages/AdminKommunikation'));
+const AdminMandanten = lazy(() => import('./pages/AdminMandanten'));
+const VendorPortal = lazy(() => import('./pages/VendorPortal'));
+const RegisterKunde = lazy(() => import('./pages/RegisterKunde'));
+const ProjektOeffentlich = lazy(() => import('./pages/ProjektOeffentlich'));
+const ShareView = lazy(() => import('./pages/ShareView'));
+const ExpertDashboard = lazy(() => import('./pages/ExpertDashboard'));
+const ExpertProfil = lazy(() => import('./pages/ExpertProfil'));
+
+/*
+ * v1.64.0 — Jede Seite wird erst geladen, wenn sie gebraucht wird.
+ *
+ * Vorher lag die ganze Anwendung in einer Datei von 575 Kilobyte: Ein
+ * Experte, der sein Profil pflegt, lud die Abrechnung, die Berichte und
+ * das Ansprache-Cockpit mit, die er nie zu sehen bekommt.
+ *
+ * Nur die Anmeldung bleibt fest eingebunden. Sie ist die Seite, die
+ * jeder zuerst sieht, und ein Nachladen genau dort waere die eine
+ * Stelle, an der es auffaellt.
+ */
+
+/**
+ * Was zwischen zwei Seiten steht.
+ *
+ * Bewusst leer statt eines Spinners: Die Teile sind klein und kommen in
+ * Millisekunden. Ein Ladekringel, der kurz aufblitzt, wirkt langsamer
+ * als nichts.
+ */
+function Laedt() {
+  return null;
+}
 
 function Home() {
   const { user, loading } = useAuth();
@@ -63,6 +87,7 @@ export default function App() {
     <LangProvider>
     <AuthProvider>
       <BrowserRouter>
+        <Suspense fallback={<Laedt />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
@@ -115,6 +140,7 @@ export default function App() {
           <Route path="/profil" element={<ProtectedRoute roles={['expert']}><ExpertProfil /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
         {/* v1.34.0: Einmal hier, damit der Umschalter auf jeder Seite steht,
             innen wie außen, ohne dass ihn jede Seite selbst einbinden muss. */}
         <MarkenUmschalter />

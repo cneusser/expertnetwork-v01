@@ -13,6 +13,7 @@ const express = require('express');
 const { z } = require('zod');
 const { db } = require('../db/knex');
 const { requireAuth, requireRole } = require('../middleware/auth');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 
@@ -157,7 +158,7 @@ router.get('/:id(\\d+)', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const parsed = schema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const [p] = await db('kapitalpartner').insert({
     ...baueDatensatz(parsed.data), tenant_id: req.user.tenantId, quelle: 'admin',
   }).returning('*');
@@ -168,7 +169,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id(\\d+)', async (req, res) => {
   const parsed = schema.partial().safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const alt = await db('kapitalpartner').where({ id: Number(req.params.id), tenant_id: req.user.tenantId }).first();
   if (!alt) return res.status(404).json({ error: 'Kapitalpartner nicht gefunden' });
 

@@ -2,6 +2,92 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.64.0 — Schneller, sicherer, und kuenftig faellt es frueher auf
+
+Ein Durchgang ueber Geschwindigkeit, Sicherheit und das Verhalten auf
+dem Telefon. Der groesste Teil davon war nicht neu zu bauen, sondern
+nachzuholen.
+
+### Geschwindigkeit: Erstaufruf von 575 auf 68 Kilobyte
+
+Drei Dinge, die zusammen den Faktor 8,4 ergeben.
+
+- **Nichts wurde komprimiert ausgeliefert.** Railway schiebt keinen
+  Webserver davor, der das von allein taete, und im Haus hat es niemand
+  getan. Eine Zeile `compression`, Schwelle 1 Kilobyte.
+- **Die ganze Anwendung lag in einer Datei.** Ein Experte, der sein
+  Profil pflegt, lud die Abrechnung, die Berichte und das
+  Ansprache-Cockpit mit. Jetzt wird jede Seite per `lazy()` geholt,
+  wenn sie gebraucht wird; nur die Anmeldung bleibt fest eingebunden.
+  Aus einem Stueck von 575 Kilobyte wurden 56, von denen beim ersten
+  Aufruf drei geladen werden.
+- **Die Dateien hatten keine Cache-Anweisung.** Vite haengt jedem Namen
+  einen Hash an, sie koennen also nie veralten: ein Jahr, `immutable`.
+  index.html ist ausgenommen und bleibt ungecacht — sie ist die eine
+  Stelle, an der eine neue Fassung bekannt wird.
+
+React und der Router liegen in einem eigenen Stueck. Sie aendern sich
+alle paar Monate, der eigene Code bei jedem Release; zusammen in einer
+Datei wuerfe jeder Release auch den Teil weg, der gleich geblieben ist.
+
+### Sicherheit
+
+- **Content-Security-Policy**, die bisher ausgeschaltet war
+  (`contentSecurityPolicy: false`). Sie steht in `utils/csp.js`, mit der
+  Begruendung fuer jedes Zugestaendnis. `script-src` ist eng, `connect-src`
+  auch: Selbst wenn Skript einliefe, koennte es die Daten nirgendwohin
+  schicken.
+
+  Sie laeuft zunaechst **nur im Meldebetrieb**. Eine zu enge Regel macht
+  Seiten weiss, und zwar erst beim Aufruf, nicht beim Bauen. Verstoesse
+  landen ueber `/api/csp-bericht` im Protokoll. Ein paar Tage so laufen
+  lassen, dann `CSP_MODUS=erzwingen` setzen. `CSP_MODUS=aus` ist der
+  Notausgang, damit niemand einen Release zurueckrollen muss.
+- **Zehn gemeldete Schwachstellen, jetzt null.** Fuenf liessen sich mit
+  `npm audit fix` erledigen. zod brauchte den Sprung auf 4 — und der
+  haette an vierzehn Stellen still eine leere Fehlermeldung erzeugt, weil
+  `error.errors` dort `error.issues` heisst. Deshalb jetzt eine Funktion
+  `ersterFehler()` statt vierzehn Zugriffe; sie kennt beide
+  Schreibweisen und nennt zusaetzlich das betroffene Feld.
+  Die archiver-Kette (glob, minimatch) ist ueber `overrides` geloest:
+  archiver 8 laedt wegen eines ESM-Konflikts weiterhin nicht.
+
+### Dass es kuenftig frueher auffaellt
+
+Das war der eigentliche Auftrag, und der Befund dazu war, dass es gar
+keine automatische Pruefung gab. Dass die zehn Schwachstellen wochenlang
+dastanden, ist die Folge davon.
+
+- `.github/workflows/pruefung.yml`: bei jedem Push die 571 Tests in drei
+  Bloecken, der Client-Build und `npm audit` fuer Server und Client.
+  Die Schwelle steht auf `moderate` und damit strenger als ueblich — in
+  dieser Anwendung liegen Kontaktdaten von Expertinnen und Experten.
+  Zusaetzlich ein Lauf jeden Montag ohne Aenderung: Eine neue
+  Schwachstelle entsteht ohne unser Zutun.
+- `.github/dependabot.yml`: woechentliche Vorschlaege, kleine Spruenge
+  gebuendelt, Hauptversionen einzeln. Melden ohne Vorschlagen fuehrt
+  dazu, dass die Meldung jede Woche erneut kommt und irgendwann niemand
+  mehr hinsieht.
+- `engines` in allen drei package.json. Ohne das waehlt jede Umgebung
+  eine andere Node-Fassung.
+
+### Auf dem Telefon
+
+Rund fuenfzehn Seiten der Verwaltung zeigen Tabellen, und die ragten aus
+dem Bild heraus: Was rechts stand, war nicht erreichbar. Alle benutzen
+dieselbe Klasse, also loest eine Regel den Fall fuer alle.
+
+Querscrollen statt Kartenansicht, und das ist eine Entscheidung: Eine
+Tabelle mit acht Spalten in Karten umzubrechen braucht je Seite die
+Festlegung, welche Angabe die Ueberschrift ist und welche weg darf. Das
+ist redaktionelle Arbeit. Die erste Spalte haftet dafuer beim Scrollen
+— sie traegt den Namen, und ohne sie weiss man nach zwei Spalten nicht
+mehr, wessen Zahlen man liest.
+
+Sieben neue Tests in `test/v164.test.js` fuer die Dinge, die unsichtbar
+sind, solange sie stimmen: CSP-Modi, Meldestelle, Kompression,
+Cache-Anweisungen. 571 Tests gruen.
+
 ## v1.63.0 — Die Pruefliste schlaegt vor, sie entscheidet nicht mehr
 
 Markus Drewes hat auf die Dezember-Rundmail geantwortet: Bei ihm sind

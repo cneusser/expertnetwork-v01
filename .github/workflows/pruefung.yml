@@ -1,0 +1,148 @@
+# v1.64.0 — Was bei jedem Push geprüft wird.
+#
+# Vorher gab es nichts davon. Die Folge war sichtbar: Zehn gemeldete
+# Schwachstellen standen wochenlang in den Abhängigkeiten, ohne dass es
+# jemandem aufgefallen wäre, und ob die 564 Tests vor einem Deploy noch
+# grün waren, wusste nur, wer sie von Hand laufen liess.
+#
+# Der Lauf ist bewusst schlicht gehalten. Eine Prüfung, die zwanzig
+# Minuten braucht, wird irgendwann übersprungen; diese ist in wenigen
+# Minuten durch und blockiert nichts.
+
+name: Prüfung
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  # Einmal in der Woche auch ohne Änderung: Eine neue Schwachstelle in
+  # einer Abhängigkeit entsteht ohne unser Zutun. Ohne diesen Lauf
+  # erführen wir davon erst beim nächsten Push, und der kann Monate
+  # später kommen.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  server:
+    name: Server und Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: entest
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/entest
+      JWT_SECRET: ci-secret-ci-secret-ci-secret-ci
+      ADMIN_EMAIL: admin@phalanx.example
+      ADMIN_PASSWORD: phalanx-admin-2026
+      MAIL_PROVIDER: stub
+      LLM_PROVIDER: stub
+      STORAGE_DIR: /tmp/en-ci-files
+      SCHEDULER: 'off'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: 'server/package.json'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Abhängigkeiten
+        working-directory: server
+        run: npm ci
+
+      # Die Tests laufen in drei Blöcken statt in einem. Einige greifen
+      # auf dieselben Tabellen zu und erwarten einen frischen Stand;
+      # nacheinander in einer Datenbank gehen sie sich gegenseitig an die
+      # Daten. Das ist bekannt und absichtlich so aufgeteilt.
+      - name: Tests, Block 1 (Grundlagen)
+        working-directory: server
+        run: >-
+          node --test --test-concurrency=1
+          test/auth.test.js test/experts.test.js test/hardening.test.js
+          test/sprint[2-9].test.js test/vorregistrierung.test.js test/v162.test.js
+
+      - name: Datenbank zurücksetzen
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'DROP DATABASE entest' postgres
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE entest' postgres
+
+      - name: Tests, Block 2 (v1.0 bis v1.4)
+        working-directory: server
+        run: >-
+          node --test --test-concurrency=1
+          test/v1[0-4]*.test.js test/v1[1-4].test.js
+
+      - name: Datenbank zurücksetzen
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'DROP DATABASE entest' postgres
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE entest' postgres
+
+      - name: Tests, Block 3 (v1.5 bis heute)
+        working-directory: server
+        run: >-
+          node --test --test-concurrency=1
+          test/v1[5-9]*.test.js test/v1[5-9].test.js
+
+  client:
+    name: Client baut
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: 'client/package.json'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - working-directory: client
+        run: npm ci
+      - working-directory: client
+        run: npm run build
+
+      # Das Bündel darf wachsen, aber nicht unbemerkt. Die Schwelle liegt
+      # grosszuegig ueber dem heutigen Stand: Sie soll einen Ausrutscher
+      # melden, nicht jede neue Seite.
+      - name: Groesse des Erstaufrufs im Blick behalten
+        working-directory: client
+        run: |
+          GESAMT=$(du -sk dist/assets | cut -f1)
+          echo "Alle Teile zusammen: ${GESAMT} KB"
+          if [ "$GESAMT" -gt 1200 ]; then
+            echo "::warning::Das Buendel ist auf ${GESAMT} KB gewachsen. Lohnt ein Blick."
+          fi
+
+  abhaengigkeiten:
+    name: Schwachstellen in Abhängigkeiten
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+
+      # Die Schwelle steht auf "moderate" und nicht auf "high". Das ist
+      # strenger als üblich und Absicht: In dieser Anwendung liegen
+      # Kontaktdaten von Expertinnen und Experten, und die Erfahrung aus
+      # v1.64.0 war, dass sich fünf von sechs Meldungen mit einem
+      # Einzeiler erledigen liessen, sobald sie jemand sah.
+      - name: Server
+        working-directory: server
+        run: npm audit --omit=dev --audit-level=moderate
+
+      - name: Client
+        working-directory: client
+        run: npm audit --omit=dev --audit-level=moderate

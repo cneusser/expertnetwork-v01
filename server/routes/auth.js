@@ -7,6 +7,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { getMailProvider } = require('../providers/mail');
 const { verificationMail, passwordResetMail } = require('../providers/mail/templates');
 const { CONSENT_VERSION, CONSENT_ZWECK, CONSENT_TEXT, consentExpiry } = require('../consent');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 const DEFAULT_TENANT_SLUG = 'phalanx';
@@ -95,7 +96,7 @@ async function zuordnenOderAnlegen(user, { tenantId, vorname, nachname, linkedin
 router.post('/register', async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.errors[0].message });
+    return res.status(400).json({ error: ersterFehler(parsed.error) });
   }
   const { email, password } = parsed.data;
 

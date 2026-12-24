@@ -19,6 +19,7 @@ const { z } = require('zod');
 const { db } = require('../db/knex');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { anzeigeZeilen } = require('../utils/adresse');
+const { ersterFehler } = require('../utils/eingabefehler');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('admin'));
@@ -193,7 +194,7 @@ const statusSchema = z.object({ frei: z.boolean(), notiz: z.string().max(300).op
 
 router.post('/:id(\\d+)/freigabe', async (req, res) => {
   const parsed = statusSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
 
   const kunde = await db('vendor_profiles').where({ id: Number(req.params.id), tenant_id: req.user.tenantId }).first();
   if (!kunde) return res.status(404).json({ error: 'Kunde nicht gefunden' });
@@ -263,7 +264,7 @@ const profilSchema = z.object({
 
 router.put('/:id(\\d+)', async (req, res) => {
   const parsed = profilSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+  if (!parsed.success) return res.status(400).json({ error: ersterFehler(parsed.error) });
   const kunde = await db('vendor_profiles').where({ id: Number(req.params.id), tenant_id: req.user.tenantId }).first();
   if (!kunde) return res.status(404).json({ error: 'Kunde nicht gefunden' });
 

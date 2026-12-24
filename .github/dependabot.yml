@@ -1,0 +1,52 @@
+# v1.64.0 — Wer die Aktualisierungen vorschlägt, damit es niemand vergisst.
+#
+# Die Prüfung in pruefung.yml meldet, dass eine Abhängigkeit ein Loch
+# hat. Dependabot macht daraus einen Vorschlag, den man annehmen oder
+# ablehnen kann. Das eine ohne das andere führt dazu, dass die Meldung
+# jede Woche erneut kommt und irgendwann niemand mehr hinsieht.
+#
+# Wöchentlich und nicht täglich: Bei zwei Verzeichnissen und dem
+# gewählten Zuschnitt sind das eine Handvoll Vorschläge im Monat. Täglich
+# wären es so viele, dass sie ungelesen geschlossen würden.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      # Kleine Sprünge zusammen in einem Vorschlag. Fünfzehn einzelne
+      # Vorschläge für Patch-Versionen prüft niemand; einer schon.
+      kleine-spruenge:
+        update-types: [minor, patch]
+    # Hauptversionen kommen einzeln. Jede davon kann etwas brechen, und
+    # das will man einzeln sehen — zod 4 hat in v1.64.0 vierzehn Stellen
+    # betroffen, die sonst still eine leere Fehlermeldung gezeigt hätten.
+    commit-message:
+      prefix: 'deps(server)'
+
+  - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      kleine-spruenge:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: 'deps(client)'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: 'ci'
