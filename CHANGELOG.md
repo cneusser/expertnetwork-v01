@@ -2,6 +2,28 @@
 
 Versionsschema: v\<Major>.\<Sprint>.\<Patch>. Sprintabschluss endet auf .0, Korrekturen zählen den Patch hoch.
 
+## v1.64.1 — Was die neue Pruefung sofort gefunden hat
+
+Der erste Lauf der CI aus v1.64.0 ist rot geworden, und zwar zu Recht:
+`npm audit` fuer den Client meldete vier Schwachstellen in react-router 6,
+darunter eine hohe. Beim Durchgang zuvor hatte ich nur den Server
+geprueft — genau der blinde Fleck, gegen den die Pruefung gebaut wurde.
+
+- **react-router-dom von 6 auf 7.** Die vier Meldungen betreffen offene
+  Weiterleitungen (ein Rueckstrich beziehungsweise ein Tabulator in einem
+  Pfad genuegt, um an der Normalisierung vorbei auf eine fremde Adresse
+  umzuleiten) und eine ReDoS in `matchPath`. Fuer eine Anwendung mit
+  Anmeldung und Weiterleitung nach dem Login ist die erste Gattung die
+  unangenehmere.
+
+  Zum Hauptversionssprung: Die Anwendung benutzt zehn Bausteine aus
+  react-router (BrowserRouter, Routes, Route, Navigate, Link, NavLink,
+  useLocation, useNavigate, useParams, useSearchParams), und alle zehn
+  sind in 7 unveraendert. Die beiden Umstellungen, die in 7 Vorgabe
+  werden, greifen hier nicht: Es gibt keine relativen Links innerhalb
+  einer Splat-Route, und die einzige `path="*"` leitet absolut um.
+  Null Schwachstellen in Server und Client.
+
 ## v1.64.0 — Schneller, sicherer, und kuenftig faellt es frueher auf
 
 Ein Durchgang ueber Geschwindigkeit, Sicherheit und das Verhalten auf
